@@ -3,6 +3,21 @@ import { useSyncExternalStore, type CSSProperties } from 'react'
 // Timings shared by CSS, WAAPI, audio cues and interaction locks. Durations in ms, tap tolerance in CSS pixels.
 export const motion = {
   tapSlop: 8,
+  binder: {
+    turn: 520,
+    reset: 260,
+    settle: 145,
+    zoom: 320,
+    enlarge(from: DOMRect, to: DOMRect) {
+      const x = from.left + from.width / 2 - to.left - to.width / 2
+      const y = from.top + from.height / 2 - to.top - to.height / 2
+      return [
+        { transform: `translate(${x}px, ${y}px) scale(${from.width / Math.max(1, to.width)})` },
+        { transform: `translate(${x * 0.27}px, ${y * 0.27}px) scale(.86)`, offset: 0.66 },
+        { transform: 'none' },
+      ]
+    },
+  },
   pack: { align: 110, lead: 95, rip: 161, finishRip: 45, open: 694, reset: 180, reduced: 180 },
   flip: { delay: 115, duration: 590, cue: 235, settle: 40 },
   fade: { delay: 120, duration: 390, cue: 120, settle: 45 },
@@ -61,4 +76,38 @@ export function exitTransform(offset: Offset | undefined, width: number, height:
   const reach = 1.4 * Math.hypot((width * x) / length, (height * y) / length)
   const scale = 1 + reach / length
   return `translate(${x * scale}px, ${y * scale}px) rotate(${(13 * x) / length}deg)`
+}
+
+// Measure the radius at the point picked up. Close to the rings, keep a
+// minimum lever arm so a tiny movement cannot turn a whole sheet.
+export function sheetRadius(x: number, width: number, single: boolean, direction: number) {
+  const leaf = single ? width : width / 2
+  if (single && direction < 0) return leaf
+  const radius = single ? x : (x - leaf) * direction
+  if (radius <= 0) return leaf / 2
+  return Math.max(leaf / 4, Math.min(leaf, radius))
+}
+
+// On a narrow screen the previous sheet enters edge first from the left.
+export function sheetProgress(
+  distance: number,
+  radius: number,
+  single: boolean,
+  direction: number,
+) {
+  const travel = Math.min(single ? 1 : 2, Math.max(0, distance / radius))
+  if (single && direction < 0) return Math.asin(travel) / (Math.PI / 2)
+  return Math.acos(1 - travel) / (single ? Math.PI / 2 : Math.PI)
+}
+
+export function sheetPose(progress: number, single: boolean, grip: number) {
+  const angle = progress * (single ? 90 : 180)
+  const lift = Math.sin((angle * Math.PI) / 180)
+  return {
+    angle: -angle + 'deg',
+    lift: String(grip * lift),
+    shade: String(0.64 * lift ** 2),
+    shadow: String(0.48 * Math.sin(progress * Math.PI)),
+    glint: (1 - Math.abs(Math.cos((angle * Math.PI) / 180))) * 145 - 24 + '%',
+  }
 }

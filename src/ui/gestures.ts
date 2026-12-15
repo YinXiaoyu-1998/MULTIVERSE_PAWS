@@ -124,3 +124,34 @@ export class SwipeTrail {
     })
   }
 }
+
+// Past vertical, gravity completes the turn without waiting for pointerup.
+// The single-page view only shows a quarter turn. When pulling a page back
+// in, half its visible width is decisive even before half its angular travel.
+export function pageFalls(progress: number, distance: number, width: number, single: boolean) {
+  return progress > 0.5 || (single && distance >= width / 2)
+}
+
+/** Release before the balance point can still finish a deliberate drag or flick. */
+export function shouldTurnPage(
+  distance: number,
+  width: number,
+  elapsed: number,
+  progress: number,
+  single: boolean,
+) {
+  if (
+    !Number.isFinite(distance) ||
+    !Number.isFinite(width) ||
+    width <= 0 ||
+    !Number.isFinite(elapsed) ||
+    elapsed < 0
+  ) {
+    return false
+  }
+  return (
+    progress >= 0.5 ||
+    distance >= width * (single ? 0.3 : 0.25) ||
+    (distance >= Math.max(24, width * 0.065) && elapsed > 0 && distance / elapsed >= 0.48)
+  )
+}

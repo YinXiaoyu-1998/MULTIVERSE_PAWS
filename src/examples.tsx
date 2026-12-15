@@ -1,8 +1,18 @@
 import { useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Layers3, PackageOpen, RotateCcw, Sparkles, Blend, Heart, Component } from 'lucide-react'
+import {
+  BookOpen,
+  Layers3,
+  PackageOpen,
+  RotateCcw,
+  Sparkles,
+  Blend,
+  Heart,
+  Component,
+} from 'lucide-react'
 import {
   ActionButton,
+  CardBinder,
   CardStack,
   CardBack,
   CardFrame,
@@ -26,8 +36,17 @@ const sections = [
     icon: Layers3,
     info: '向任意方向拖到半张卡宽即可移走。点按也能切换，重新演示可换一种堆叠。',
   },
-  { name: '撕包', icon: PackageOpen, info: '点按顶部封条或向右撕开。选择半开预览，可持续观察粒子。' },
+  {
+    name: '撕包',
+    icon: PackageOpen,
+    info: '点按顶部封条或向右撕开。选择半开预览，可持续观察粒子。',
+  },
   { name: '揭牌', icon: Blend, info: '切换揭牌效果，比较普通渐显、立体翻面和闪卡的光圈。' },
+  {
+    name: '卡册',
+    icon: BookOpen,
+    info: '左右拖动卡页或点箭头翻页。拖过一半，卡页会自己落下。轻拖后拉回可取消。',
+  },
   { name: '控件', icon: Sparkles, info: '尝试收藏按钮、进度指示、属性图和星屑反馈。' },
 ]
 const samples = [
@@ -233,6 +252,33 @@ function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void })
   )
 }
 
+function BinderDemo({ reduced }: { reduced: boolean }) {
+  const [page, go] = useState(0)
+  const pages = samples.map((_, i) =>
+    Array.from({ length: 4 }, (_, j) => {
+      const sample = samples[(i + j) % samples.length]
+      return (
+        <div key={sample.name}>
+          <Swatch sample={sample} mode="fade" />
+        </div>
+      )
+    }),
+  )
+  return (
+    <div className="binder-demo">
+      <CardBinder
+        pages={pages}
+        columns={2}
+        page={page}
+        onPageChange={go}
+        reduced={reduced}
+        cover={<strong className="sample-label">✦　几何图鉴</strong>}
+        shortcuts
+      />
+    </div>
+  )
+}
+
 function Gallery() {
   const [page, setPage] = useState(0)
   const [version, reset] = useState(0)
@@ -296,7 +342,8 @@ function Gallery() {
         )}
         {page === 1 && <TearDemo reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
         {page === 2 && <RevealDemo reduced={reduced} />}
-        {page === 3 && <ControlDemo reduced={reduced} />}
+        {page === 3 && <BinderDemo reduced={reduced} />}
+        {page === 4 && <ControlDemo reduced={reduced} />}
       </main>
     </div>
   )

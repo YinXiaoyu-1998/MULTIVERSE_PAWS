@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Pack } from '../src/Pack'
-import { Deck } from '../src/Deck'
+import { Album, Deck } from '../src/Deck'
 import { PackSound } from '../src/sound'
 import { draw } from '../src/game'
-import { CardStack, PackOpener, motion } from '../src/ui'
+import { CardBinder, CardStack, PackOpener, motion } from '../src/ui'
 
 // Exercise the actual React handlers, using a deterministic animation clock.
 // jsdom has no rasterizer, native pointer capture or Web Animations.
@@ -304,6 +304,32 @@ test('custom pack print works without game data or audio, and can unmount during
   assert.deepEqual(results, ['x'])
 })
 
+test('seal guide keeps only the light sweep and adds no icons or interactive targets', () => {
+  const view = render(
+    <Pack
+      set={0}
+      sound={new PackSound()}
+      choose={() => {}}
+      onStart={() => {}}
+      onOpen={() => assert.fail('unexpected open')}
+      reduced={false}
+    />,
+  )
+  const seal = view.getByRole('button', { name: /顶部封条/ })
+  const guide = view.container.querySelector('.sp-guide')
+  assert.ok(guide)
+  assert.ok(seal.contains(guide))
+  assert.equal(guide.getAttribute('aria-hidden'), 'true')
+  assert.equal(guide.childElementCount, 0)
+  assert.equal(
+    seal.querySelectorAll('svg, button, a, input, select, textarea, [tabindex], [role="button"]')
+      .length,
+    0,
+  )
+  assert.equal(view.container.querySelectorAll('.sp-float button').length, 1)
+  assert.ok(view.getByText('点按顶部封条或向右撕开'))
+})
+
 for (const pointerType of ['mouse', 'touch']) {
   test(
     pointerType + ' cannot start tearing by clicking the body or dragging from the bottom into the seal',
@@ -567,4 +593,318 @@ test('card back poses stay attached to the same cards across renders and promoti
     fireEvent.click(ui.getByRole('button', { name: '下一张' }))
   })
   assert.deepEqual(poses(), initial.slice(0, -1))
+})
+
+function binder(reduced = false) {
+  const changes: number[] = []
+  const picks: number[] = []
+  const pages = [0, 1, 2, 3].map((i) => [
+    <button key={i} onClick={() => picks.push(i)}>
+      card {i}
+    </button>,
+  ])
+  function Demo({ columns }: { columns: 2 | 3 }) {
+    const [page, set] = React.useState(0)
+    return (
+      <CardBinder
+        pages={pages}
+        columns={columns}
+        cover="inside"
+        reduced={reduced}
+        shortcuts
+        page={page}
+        onPageChange={(i) => {
+          changes.push(i)
+          set(i)
+        }}
+      />
+    )
+  }
+  const ui = render(<Demo columns={2} />)
+  const book = ui.container.querySelector<HTMLElement>('.sp-book')!
+  Object.defineProperty(book, 'offsetWidth', { value: 800 })
+  book.getBoundingClientRect = () => new window.DOMRect(100, 0, 800, 560)
+  return { ui, book, changes, picks, resize: () => ui.rerender(<Demo columns={3} />) }
+}
+
+for (const kind of ['touch', 'mouse']) {
+  test(kind + ' slow turns use half a leaf in both directions, even after a pause', () => {
+    const { book, changes } = binder()
+    function slow(from: number, to: number) {
+      pointer(book, 'pointerdown', from, 0, kind)
+      pointer(book, 'pointermove', to, 800, kind)
+      pointer(book, 'pointerup', to, 2500, kind)
+      tick()
+    }
+    slow(880, 681)
+    assert.deepEqual(changes, [])
+    slow(880, 680)
+    assert.deepEqual(changes, [1])
+    slow(120, 340)
+    assert.deepEqual(changes, [1, 0])
+  })
+
+  test(kind + ' follows the grabbed point to the spine and keeps the visible turn on release', () => {
+    const { book, changes } = binder()
+    pointer(book, 'pointerdown', 650, 0, kind)
+    pointer(book, 'pointermove', 500, 600, kind)
+    assert.equal(book.style.getPropertyValue('--sp-angle'), '-90deg')
+    pointer(book, 'pointermove', 470, 900, kind)
+    assert.equal(book.dataset.face, 'left')
+    pointer(book, 'pointerup', 650, 1400, kind)
+    tick()
+    assert.deepEqual(changes, [1])
+  })
+
+  test(kind + ' fast turns fall past the spine even without a reliable release', () => {
+    const { book, changes, picks } = binder()
+    for (const [i, end] of ['lostpointercapture', 'pointercancel', 'stale', 'held'].entries()) {
+      const forward = i % 2 === 0
+      const start = forward ? 800 : 200
+      const across = forward ? 440 : 560
+      pointer(book, 'pointerdown', start, 0, kind)
+      pointer(book, 'pointermove', across, 28, kind)
+      const angle = -parseFloat(book.style.getPropertyValue('--sp-angle'))
+      assert.ok((forward ? angle : 180 - angle) > 100)
+      if (end === 'stale') pointer(book, 'pointermove', start, 30, kind)
+      else if (end !== 'held') pointer(book, end, start, 30, kind)
+      tick()
+      assert.equal(changes.length, i + 1)
+      assert.equal(changes.at(-1), forward ? 1 : 0)
+      pointer(book, 'pointerup', start, 500, kind)
+      fireEvent.lostPointerCapture(book)
+      tick()
+      assert.equal(changes.length, i + 1)
+    }
+    assert.deepEqual(picks, [])
+  })
+
+  test(kind + ' quick flick can arrive entirely in pointerup', () => {
+    const { book, changes } = binder()
+    pointer(book, 'pointerdown', 770, 0, kind)
+    pointer(book, 'pointerup', 650, 32, kind)
+    tick()
+    assert.deepEqual(changes, [1])
+  })
+
+  test(kind + ' turns a double-sided sheet once and keeps taps separate', () => {
+    const { ui, book, changes, picks } = binder()
+    const first = ui.getByText('card 0')
+    pointer(first, 'pointerdown', 700, 0, kind)
+    pointer(first, 'pointerup', 700, 50, kind)
+    fireEvent.click(first, { detail: 1 })
+    assert.deepEqual(picks, [0])
+    pointer(first, 'pointerdown', 700, 100, kind)
+    pointer(book, 'pointermove', 580, 300, kind)
+    assert.equal(book.dataset.face, 'right')
+    pointer(book, 'pointermove', 500, 700, kind)
+    assert.equal(book.style.getPropertyValue('--sp-angle'), '-90deg')
+    assert.equal(book.querySelector('.sp-turning.sp-right')?.textContent, 'card 0')
+    assert.equal(book.querySelector('.sp-turning.sp-left')?.textContent, 'card 1')
+    assert.equal(book.querySelector('.sp-right:not(.sp-turning)')?.textContent, 'card 2')
+    pointer(book, 'pointerup', 500, 800, kind)
+    fireEvent.lostPointerCapture(book)
+    fireEvent.click(first, { detail: 1 })
+    fireEvent.click(ui.getByLabelText('下一页'))
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    assert.deepEqual(changes, [])
+    tick()
+    assert.deepEqual(picks, [0])
+    assert.deepEqual(changes, [1])
+    assert.ok(ui.getByText('2–3 / 4'))
+    pointer(book, 'pointerdown', 50, 1000, kind)
+    pointer(book, 'pointermove', 130, 1040, kind)
+    pointer(book, 'pointerup', 130, 1070, kind)
+    tick()
+    assert.deepEqual(changes, [1, 0])
+    assert.ok(ui.getByText('1 / 4'))
+  })
+}
+
+test('binder resets on short drags, return, cancellation, layout change and unmount', () => {
+  const { ui, book, changes, resize } = binder()
+  for (const [end, x] of [
+    ['pointerup', 630],
+    ['pointerup', 700],
+    ['pointercancel', 550],
+    ['lostpointercapture', 550],
+  ] as const) {
+    pointer(book, 'pointerdown', 700, 0)
+    pointer(book, 'pointermove', 550, 400)
+    pointer(book, 'pointermove', x, 600)
+    pointer(book, end, x, 750)
+    tick()
+    assert.equal(book.querySelector('.sp-turning'), null)
+    assert.deepEqual(changes, [])
+  }
+  fireEvent.click(ui.getByLabelText('下一页'))
+  assert.equal(frames.size, 1)
+  resize()
+  assert.equal(frames.size, 0)
+  assert.equal(book.querySelector('.sp-turning'), null)
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  assert.equal(frames.size, 1)
+  ui.unmount()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  assert.equal(frames.size, 0)
+  assert.deepEqual(changes, [])
+})
+
+test('reduced binder keeps page bounds, the last half spread and keyboard navigation', () => {
+  const { ui, book, changes } = binder(true)
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true })
+  assert.deepEqual(changes, [])
+  pointer(book, 'pointerdown', 640, 0)
+  pointer(book, 'pointermove', 140, 500)
+  assert.equal(book.querySelector('.sp-turning'), null)
+  pointer(book, 'pointerup', 140, 600)
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  assert.deepEqual(changes, [1, 3])
+  assert.ok(ui.getByText('4 / 4'))
+  assert.ok(ui.getByLabelText('下一页').hasAttribute('disabled'))
+  fireEvent.click(ui.getByLabelText('上一页'))
+  assert.ok(ui.getByText('2–3 / 4'))
+  assert.equal(frames.size, 0)
+})
+
+test('narrow binder shows one page at a time and disconnects its size observer', () => {
+  let resize: (width: number) => void
+  let disconnected = false
+  const original = globalThis.ResizeObserver
+  globalThis.ResizeObserver = class {
+    constructor(fn) {
+      resize = (width) => fn([{ contentRect: { width, height: 650 } }])
+    }
+    observe() {}
+    disconnect() {
+      disconnected = true
+    }
+  }
+  try {
+    const { ui, book, changes } = binder()
+    act(() => resize(390))
+    // A rapid swipe should settle before the finger lifts, even if the
+    // browser drops capture. Test both ends of the single-page animation.
+    for (const [from, to] of [[800, 390], [150, 560]]) {
+      pointer(book, 'pointerdown', from, 0, 'touch')
+      pointer(book, 'pointermove', to, 24, 'touch')
+      pointer(book, 'lostpointercapture', from, 30, 'touch')
+      tick()
+      pointer(book, 'pointerup', from, 90, 'touch')
+    }
+    assert.deepEqual(changes, [1, 0])
+    // Pull the current page towards the spine, then pull the previous
+    // page in from its edge. Half the width must settle in both directions.
+    pointer(book, 'pointerdown', 800, 0)
+    pointer(book, 'pointermove', 400, 950)
+    pointer(book, 'pointerup', 400, 1800)
+    tick()
+    assert.ok(ui.getByText('2 / 4'))
+    pointer(book, 'pointerdown', 140, 0)
+    pointer(book, 'pointermove', 540, 950)
+    assert.ok(Math.abs(parseFloat(book.style.getPropertyValue('--sp-angle')) + 60) < 0.01)
+    pointer(book, 'pointerup', 540, 1800)
+    tick()
+    assert.ok(ui.getByText('1 / 4'))
+    fireEvent.click(ui.getByLabelText('下一页'))
+    assert.equal(book.querySelectorAll('.sp-turning').length, 1)
+    tick()
+    assert.ok(ui.getByText('2 / 4'))
+    assert.equal(book.querySelector('.sp-left'), null)
+    fireEvent.click(ui.getByLabelText('下一页'))
+    act(() => resize(1000))
+    tick()
+    assert.ok(ui.getByText('2–3 / 4'))
+    assert.deepEqual(changes, [1, 0, 1, 0, 1])
+    ui.unmount()
+    assert.ok(disconnected)
+  } finally {
+    globalThis.ResizeObserver = original
+  }
+})
+
+function mockDialog() {
+  window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  window.HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+}
+
+test('swipes from the binding margin and backdrop clicks never close the album', () => {
+  mockDialog()
+  let closed = 0
+  const ui = render(
+    <Album
+      owned={[0]}
+      likes={[]}
+      set={0}
+      sound={new PackSound()}
+      like={() => {}}
+      close={() => closed++}
+    />,
+  )
+  const dialog = ui.getByRole('dialog', { name: '卡册' })
+  const card = ui.getByLabelText(/彗尾/)
+  for (const kind of ['mouse', 'touch']) {
+    for (const zone of ['.shelf', '.sp-desk', '.sp-book']) {
+      const start = dialog.querySelector<HTMLElement>(zone)!
+      pointer(start, 'pointerdown', 6, 0, kind)
+      pointer(card, 'pointermove', 190, 32, kind)
+      pointer(card, 'pointerup', 308, 50, kind)
+      // A drag from outside the book can synthesize a click on the
+      // common ancestor of the down and up targets.
+      fireEvent.click(start, { detail: 1 })
+      tick()
+      assert.equal(closed, 0, kind + ' ' + zone)
+      assert.ok(ui.getByText('1 / 5'))
+      assert.equal(ui.queryByLabelText('返回卡册'), null)
+    }
+  }
+  fireEvent.click(dialog)
+  const cancel = new window.Event('cancel', { cancelable: true })
+  fireEvent(dialog, cancel)
+  assert.ok(cancel.defaultPrevented)
+  assert.equal(closed, 0)
+  fireEvent.click(card)
+  fireEvent.click(ui.getByLabelText('返回卡册'))
+  assert.equal(closed, 0)
+  fireEvent.click(ui.getByLabelText('关闭卡册'))
+  assert.equal(closed, 1)
+})
+
+test('album keeps the selected series and restores the spread after removing the last favorite', () => {
+  mockDialog()
+  const sound = new PackSound()
+  function Collection() {
+    const [likes, setLikes] = React.useState([16])
+    return (
+      <Album
+        owned={[0, 16]}
+        likes={likes}
+        set={2}
+        sound={sound}
+        like={(id) => setLikes(likes.filter((n) => n !== id))}
+        close={() => assert.fail('unexpected close')}
+      />
+    )
+  }
+  const ui = render(<Collection />)
+  assert.ok(ui.getByText('2–3 / 5'))
+  fireEvent.click(ui.getByLabelText('四宫格'))
+  assert.ok(ui.getByText('4–5 / 10'))
+  fireEvent.click(ui.getByLabelText('只看收藏'))
+  assert.equal(ui.container.querySelectorAll('.pocket-card').length, 1)
+  fireEvent.click(ui.getByLabelText(/浪花/))
+  assert.ok(ui.getByText('NO. 017'))
+  fireEvent.click(ui.getByLabelText('取消收藏'))
+  fireEvent.click(ui.getByLabelText('返回卡册'))
+  assert.ok(ui.getByText(/点亮卡牌/))
+  fireEvent.click(ui.getByLabelText('只看收藏'))
+  assert.ok(ui.getByText('4–5 / 10'))
+  assert.ok(ui.getByLabelText(/浪花/))
+  assert.equal(ui.container.querySelectorAll('.pocket-card svg').length, 0)
 })

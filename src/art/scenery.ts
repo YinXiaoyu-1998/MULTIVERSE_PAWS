@@ -152,6 +152,12 @@ export function galaxy(set: number, seed: number, w: number, h: number) {
   return ctx
 }
 
+export function seriesArt(set: number) {
+  const sky = galaxy(set, 109 + set, 100, 148)
+  planet(sky, 50, 45, 17, packs[set].tones)
+  return sky.canvas
+}
+
 export function portrait(card: Card) {
   const { set, style, id, pack } = card
   const ctx = galaxy(set, 29 + id, 128, 86)

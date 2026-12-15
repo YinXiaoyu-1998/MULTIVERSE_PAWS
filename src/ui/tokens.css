@@ -6,6 +6,7 @@
   --sp-liked: #ef507b;
   --sp-edge: 0 3px 0 #b2b9e0, 0 6px 15px #505b9e20;
   --sp-card-shadow: 1px 5px 13px #20124e28;
+  --sp-binding-shadow: 0 3px 0 #151834, 0 7px 0 #0a0e26, 0 14px 32px #03061d66;
   --sp-radius-card: 4.2cqw;
   --sp-flash-fill: radial-gradient(circle, #fff 5%, #e8ecff 54%, #c7dfff);
   --sp-tap-size: 45px;

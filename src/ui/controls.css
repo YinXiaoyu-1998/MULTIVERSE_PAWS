@@ -1,9 +1,9 @@
-:where(.sp-deck, .sp-pack-stage, .sp-control, .sp-frame, .sp-back, .sp-flip, .sp-fade),
-:where(.sp-deck, .sp-pack-stage, .sp-control, .sp-frame, .sp-back, .sp-flip, .sp-fade) * {
+:where(.sp-binder, .sp-deck, .sp-pack-stage, .sp-control, .sp-frame, .sp-back, .sp-flip, .sp-fade),
+:where(.sp-binder, .sp-deck, .sp-pack-stage, .sp-control, .sp-frame, .sp-back, .sp-flip, .sp-fade) * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
-:where(.sp-deck, .sp-pack-stage, .sp-control) {
+:where(.sp-binder, .sp-deck, .sp-pack-stage, .sp-control) {
   color: var(--sp-ink);
   font-family: var(--sp-font);
   -webkit-user-select: none;

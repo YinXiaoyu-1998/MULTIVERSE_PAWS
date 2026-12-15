@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsRight, Scissors } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react'
 import { paintPack, clamp, packGeometry, type PrintSource } from './tear'
 import { ParticleFountain, paintFountain, type FountainStyle } from './fountain'
 import { shouldTear } from './gestures'
@@ -310,11 +310,7 @@ function Opening({
                 }
               }}
             >
-              <span className="sp-guide" aria-hidden>
-                <Scissors />
-                <i />
-                <ChevronsRight />
-              </span>
+              <span className="sp-guide" aria-hidden />
             </button>
           </div>
         </div>
