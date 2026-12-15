@@ -1,0 +1,20 @@
+:root {
+  --sp-font: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --sp-ink: #282453;
+  --sp-panel: #fafcffec;
+  --sp-focus: #625adf;
+  --sp-liked: #ef507b;
+  --sp-edge: 0 3px 0 #b2b9e0, 0 6px 15px #505b9e20;
+  --sp-card-shadow: 1px 5px 13px #20124e28;
+  --sp-radius-card: 4.2cqw;
+  --sp-flash-fill: radial-gradient(circle, #fff 5%, #e8ecff 54%, #c7dfff);
+  --sp-tap-size: 45px;
+  --sp-base: #585a89;
+  --sp-base-rim: #8286b0;
+  --sp-blue: #2757b8;
+  --sp-blue-rim: #71ccff;
+  --sp-violet: #7838bc;
+  --sp-violet-rim: #db92ff;
+  --sp-gold: #b1530b;
+  --sp-gold-rim: #ffca42;
+}

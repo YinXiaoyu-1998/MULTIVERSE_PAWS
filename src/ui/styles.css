@@ -1,0 +1,39 @@
+@import './tokens.css';
+@import './controls.css';
+@import './pack.css';
+@import './cards.css';
+
+:is(.sp-deck, .sp-pack-stage, .sp-flip, .sp-fade)[data-reduced='true'],
+:is(.sp-deck, .sp-pack-stage, .sp-flip, .sp-fade)[data-reduced='true'] *,
+:is(.sp-deck, .sp-pack-stage, .sp-flip, .sp-fade)[data-reduced='true'] *::before,
+:is(.sp-deck, .sp-pack-stage, .sp-flip, .sp-fade)[data-reduced='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where([class^='sp-'], [class*=' sp-']),
+  :where([class^='sp-'], [class*=' sp-'])::before,
+  :where([class^='sp-'], [class*=' sp-'])::after,
+  :where(.sp-deck, .sp-pack-stage, .sp-frame, .sp-back) * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
+}
+
+/* Keep a stopped foil sweep from obscuring the artwork. */
+:is(.sp-deck, .sp-flip, .sp-fade)[data-reduced='true'] .sp-foil::after,
+.sp-pack-stage[data-reduced='true'] .sp-gloss {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-foil::after,
+  .sp-gloss,
+  .sp-pulse,
+  .sp-stardust {
+    display: none;
+  }
+}

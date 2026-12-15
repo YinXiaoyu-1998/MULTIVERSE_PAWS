@@ -1,0 +1,250 @@
+.browsing:after {
+  position: absolute;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  background: #f5f6ffba;
+  z-index: -1;
+}
+.study {
+  --sp-paper: #fffdf6;
+}
+.study {
+  position: relative;
+  width: var(--sp-card);
+  aspect-ratio: 152/266;
+  transition: margin 0.3s;
+  container-type: inline-size;
+}
+.illustration canvas,
+.shelf canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.face {
+  display: grid;
+  grid-template-rows: 39% 1fr;
+  gap: 1.1cqw;
+}
+.illustration,
+.dossier {
+  position: relative;
+  border-radius: 2.25cqw;
+  border: 0.55cqw solid var(--sp-accent);
+  overflow: hidden;
+  background: var(--sp-paper);
+  text-align: left;
+}
+.illustration small {
+  position: absolute;
+  bottom: 2cqw;
+  left: 2.5cqw;
+  font: 700 3.35cqw monospace;
+  letter-spacing: 0.25cqw;
+  color: white;
+  text-shadow: 1px 1px #13073d;
+}
+.dossier {
+  background: linear-gradient(#fffef9, #f3f2ff), var(--sp-paper);
+  padding: 3cqw 4cqw;
+  display: flex;
+  flex-direction: column;
+}
+.identity,
+.data {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqw;
+}
+.identity b {
+  background: var(--sp-accent);
+  font: 900 4.5cqw/1 system-ui;
+  letter-spacing: 0.05em;
+  color: white;
+  padding: 1.1cqw 1.6cqw;
+  border-radius: 1.2cqw;
+}
+.identity strong {
+  font-size: 6.7cqw;
+  letter-spacing: 0.45cqw;
+}
+.identity span {
+  margin-left: auto;
+  color: var(--sp-accent);
+  font-size: 4.3cqw;
+  font-weight: 700;
+}
+.dossier p {
+  text-wrap: balance;
+  margin: 1.6cqw 0 2.2cqw;
+  font-size: 4.35cqw;
+  line-height: 1.55;
+  color: #555271;
+  font-weight: 500;
+  min-height: 13.5cqw;
+}
+.data {
+  margin-top: 2.4cqw;
+  justify-content: space-between;
+  color: var(--sp-accent);
+  font-size: 3.9cqw;
+  font-weight: 700;
+}
+.data span:first-child {
+  color: white;
+  background: var(--sp-accent);
+  padding: 0.8cqw 2cqw;
+  border-radius: 1.4cqw;
+  letter-spacing: 0.1em;
+}
+.data b {
+  font: 900 5cqw system-ui;
+}
+.sp-round.favorite {
+  position: absolute;
+  right: -2%;
+  top: -4%;
+  width: clamp(38px, 13cqw, 48px);
+  height: clamp(38px, 13cqw, 48px);
+  z-index: 1;
+}
+.favorite svg {
+  width: 55%;
+  height: 55%;
+}
+.favorite[aria-pressed='true'],
+.filter[aria-pressed='true'] {
+  color: var(--sp-liked);
+}
+.browsing:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: var(--sp-flash-fill);
+  animation: sp-dissolve 0.35s ease-out both;
+}
+@media (max-width: 700px), (max-height: 600px) {
+  .browsing header {
+    display: none;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .sp-deck .favorite {
+    top: 0;
+    right: -32%;
+    width: 38px;
+    height: 38px;
+  }
+}
+dialog {
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--sp-ink);
+  padding: 0;
+  overflow: visible;
+}
+dialog::backdrop {
+  background: #1818496b;
+  backdrop-filter: blur(9px);
+}
+.shelf {
+  width: min(90vw, 570px);
+  height: min(80dvh, 720px);
+  padding: 26px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #cccbea transparent;
+  background: #fafbff;
+  border-radius: 28px;
+  box-shadow: 0 8px 0 #b9b7e0;
+  overscroll-behavior: contain;
+}
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.shelf h2 {
+  font-size: 22px;
+}
+.shelf h2 small {
+  font-size: 14px;
+  color: #67638b;
+}
+.shelf h3 {
+  margin: 22px 0 12px;
+  font-size: 16px;
+}
+.shelf p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 20px;
+}
+.filter {
+  font-weight: bold;
+  font-size: 14px;
+  gap: 6px;
+  margin-top: 10px;
+  color: #595580;
+  padding: 5px 0;
+}
+.shelf-grid button {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #e6e8fe;
+  flex-direction: column;
+  aspect-ratio: 1;
+}
+.shelf-grid button:disabled {
+  color: #8689ae;
+}
+.shelf-grid button:enabled:hover {
+  outline: 3px solid #7567fa;
+}
+.shelf-grid button > svg:nth-child(3) {
+  color: #ff6392;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.shelf-grid canvas {
+  height: 68%;
+}
+.shelf-grid span {
+  font-weight: bold;
+  font-size: clamp(10px, 2.7vw, 14px);
+  line-height: 1.3;
+  min-height: 32%;
+  display: grid;
+  place-content: center;
+}
+.close {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  z-index: 2;
+}
+.detail .close {
+  right: auto;
+  left: -12px;
+  top: -4%;
+}
+.study {
+  --sp-card: min(81vw, 47dvh, 400px);
+}
+@media (max-width: 490px) {
+  .shelf {
+    padding: 20px 14px;
+  }
+  .shelf-grid {
+    gap: 8px;
+  }
+  .shelf-grid button svg {
+    width: 16px;
+  }
+}

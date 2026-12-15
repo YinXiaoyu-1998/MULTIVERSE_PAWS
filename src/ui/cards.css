@@ -1,0 +1,320 @@
+.sp-deck {
+  --sp-card: min(76vw, 38.25dvh, 396px);
+  --sp-paper: #fffdf6;
+}
+.sp-deck {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.9dvh;
+  animation: sp-draw 0.38s cubic-bezier(0.12, 0.52, 0.34, 1) both;
+}
+@keyframes sp-draw {
+  from {
+    transform: scale(0.92) translateY(2%);
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.sp-counter {
+  white-space: nowrap;
+  font-size: 15px;
+  letter-spacing: 2px;
+  background: #ffffffb3;
+  padding: 6px 18px;
+  border: 2px solid white;
+  border-radius: 30px;
+  font-weight: 750;
+}
+.sp-stack {
+  position: relative;
+  width: var(--sp-card-width, var(--sp-card));
+  aspect-ratio: 152/266;
+  perspective: 1150px;
+  /* Reserve room for tilted corners without shifting the touch target between cards. */
+  margin-top: calc(var(--sp-card-width, var(--sp-card)) * 0.045);
+  margin-bottom: calc(var(--sp-card-width, var(--sp-card)) * 0.08);
+  container-type: inline-size;
+}
+.sp-reverse,
+.sp-front,
+.sp-layer,
+.sp-back,
+.sp-frame,
+.sp-top-card,
+.sp-flip,
+.sp-fade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--sp-radius-card);
+}
+.sp-back,
+.sp-frame {
+  box-shadow: var(--sp-card-shadow);
+}
+.sp-top-card {
+  touch-action: none;
+  cursor: grab;
+  transform-style: preserve-3d;
+}
+.sp-top-card:active {
+  cursor: grabbing;
+}
+.sp-back,
+.sp-frame {
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.sp-reverse,
+.sp-front {
+  backface-visibility: hidden;
+}
+.sp-back {
+  border: 1.15cqw solid #20164f;
+  background: #251854;
+  outline: 1px solid #ebe2bd;
+  outline-offset: -1.4cqw;
+}
+.sp-back canvas,
+.sp-back img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.sp-back i {
+  position: absolute;
+  inset: 2.1cqw;
+  border: 1px solid #ebda96;
+  border-radius: 1.9cqw;
+  box-shadow:
+    0 0 0 0.55cqw #292258,
+    0 0 0 0.8cqw #fffeea90;
+}
+.sp-layer {
+  pointer-events: none;
+  transform: translate(var(--sp-x), calc(var(--sp-y) + 0.85% * var(--sp-level))) rotate(var(--sp-tilt));
+  transition: transform 0.21s ease-out;
+}
+.sp-layer[data-promoting='true'] {
+  transform: translate(0, 0) rotate(0deg);
+}
+.sp-flip {
+  transform-style: preserve-3d;
+  animation: sp-flip var(--sp-reveal-time) var(--sp-reveal-delay) cubic-bezier(0.32, 0.05, 0.26, 1) both;
+}
+.sp-flip .sp-reverse {
+  transform: rotateY(180deg);
+}
+@keyframes sp-flip {
+  0% {
+    transform: rotateY(180deg);
+  }
+  46% {
+    transform: rotateY(91deg) translateZ(8px) scale(1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+.sp-fade .sp-reverse {
+  z-index: 2;
+  animation: sp-dissolve var(--sp-reveal-time) var(--sp-reveal-delay) ease both;
+}
+@keyframes sp-dissolve {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.sp-frame {
+  --sp-accent: var(--sp-base);
+  --sp-rim: var(--sp-base-rim);
+  padding: 2.5cqw;
+  background: linear-gradient(
+    125deg,
+    var(--sp-rim),
+    #f0ebff,
+    var(--sp-accent) 48%,
+    var(--sp-rim) 79%,
+    #fff
+  );
+  box-shadow:
+    var(--sp-card-shadow),
+    inset 0 0 0 0.7cqw var(--sp-accent),
+    inset 0 0 0 1.05cqw #ffffffba;
+}
+.sp-frame[data-tone='blue'] {
+  --sp-accent: var(--sp-blue);
+  --sp-rim: var(--sp-blue-rim);
+}
+.sp-frame[data-tone='violet'] {
+  --sp-accent: var(--sp-violet);
+  --sp-rim: var(--sp-violet-rim);
+}
+.sp-frame[data-tone='gold'] {
+  --sp-accent: var(--sp-gold);
+  --sp-rim: var(--sp-gold-rim);
+}
+.sp-radar {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  color: var(--sp-accent, var(--sp-base));
+  border-top: 1px solid #d1cde7;
+  padding-top: 1cqw;
+}
+.sp-plot {
+  transform-origin: 125px 69px;
+  animation: sp-grow 0.55s 0.46s cubic-bezier(0.23, 0.83, 0.29, 1.25) both;
+}
+@keyframes sp-grow {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.sp-foil:after {
+  content: '';
+  position: absolute;
+  inset: -70% -150%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    125deg,
+    transparent 41%,
+    #73fff83b 47%,
+    #fff9 49%,
+    #fc85ff57 51%,
+    transparent 59%
+  );
+  animation: sp-shine 3s 0.24s ease infinite;
+}
+.sp-pulse {
+  position: absolute;
+  inset: 19% 0;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1px solid #7874ef;
+  opacity: 0;
+  animation: sp-pulse 0.76s 0.46s ease-out both;
+}
+.sp-pulse.sp-rare {
+  border-color: #ffc622;
+  box-shadow:
+    0 0 32px #ffe086a8,
+    inset 0 0 32px #ffdf5799;
+}
+@keyframes sp-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.18);
+  }
+  25% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.sp-back i:after,
+.sp-back i:before {
+  content: '';
+  position: absolute;
+  right: -2.4cqw;
+  top: 8%;
+  width: 5cqw;
+  aspect-ratio: 1;
+  background: white;
+  clip-path: polygon(50% 0, 60% 40%, 95% 50%, 60% 60%, 50% 100%, 40% 60%, 5% 50%, 40% 40%);
+  animation: sp-twinkle 2.3s alternate infinite;
+}
+.sp-back i:after {
+  top: 2%;
+  animation-delay: -1s;
+}
+.sp-leaving .sp-accessory {
+  opacity: 0;
+  pointer-events: none;
+}
+.sp-flip .sp-plot {
+  animation-delay: var(--sp-reveal-time);
+}
+.sp-stardust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+.sp-stardust i {
+  position: absolute;
+  width: 1.6cqw;
+  height: 1.6cqw;
+  background: #847dff;
+  animation: sp-scatter 0.27s 0.04s ease-out both;
+  border-radius: 50%;
+}
+.sp-stardust i:nth-child(even) {
+  background: #dab949;
+}
+@keyframes sp-scatter {
+  from {
+    transform: rotate(var(--sp-angle)) translateY(0);
+    opacity: 0;
+  }
+  33% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--sp-angle)) translateY(var(--sp-distance));
+    opacity: 0;
+  }
+}
+@media (max-width: 700px), (max-height: 600px) {
+  .sp-deck {
+    --sp-card: min(77vw, 38.25dvh);
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .sp-deck {
+    --sp-card: 47dvh;
+    gap: 0;
+  }
+  .sp-deck .sp-counter,
+  .sp-deck .sp-action {
+    position: absolute;
+    top: 48%;
+    transform: translateY(-50%);
+  }
+  .sp-deck .sp-counter {
+    right: calc(100% + 6vw);
+  }
+  .sp-deck .sp-action {
+    left: calc(100% + 6vw);
+  }
+  .sp-counter {
+    font-size: 12px;
+    padding: 2px 7px;
+  }
+  .sp-deck .sp-action {
+    width: min(23vw, 158px);
+    height: 40px;
+    font-size: 13px;
+    padding-left: 9px;
+  }
+  .sp-action b svg {
+    width: 14px;
+  }
+}
