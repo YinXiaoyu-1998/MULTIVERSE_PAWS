@@ -216,7 +216,7 @@ input {
     height: 35px;
   }
   nav {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     grid-column: 1/-1;
   }
   nav button {
@@ -261,6 +261,13 @@ input {
   label {
     font-size: 11px;
   }
+  .settings {
+    gap: 2px;
+  }
+  .settings label {
+    gap: 1px;
+    white-space: nowrap;
+  }
   .settings button {
     width: 32px;
     height: 32px;
@@ -286,5 +293,33 @@ input {
 @media (max-height: 650px) and (orientation: portrait) {
   .tear-demo {
     --sp-pack-width: 30dvh;
+  }
+}
+.binder-demo {
+  width: 95%;
+  height: 96%;
+}
+.sample-label {
+  font-size: 5cqw;
+  background: #fff7df;
+  border-radius: 1cqw;
+  padding: 4cqw 12cqw;
+  transform: rotate(-2deg);
+  box-shadow: var(--sp-card-shadow);
+}
+@media (max-width: 360px), (max-height: 380px) {
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  nav {
+    gap: 2px;
+  }
+  nav button {
+    padding: 5px 8px;
+  }
+  aside {
+    gap: 6px;
   }
 }

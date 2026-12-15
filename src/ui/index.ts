@@ -1,3 +1,4 @@
+export { CardBinder, type CardBinderProps } from './CardBinder'
 export { PackOpener, type PackOpenerProps, type PackPrint } from './PackOpener'
 export { CardStack, type CardStackProps } from './CardStack'
 export { stackPose } from './stackPose'

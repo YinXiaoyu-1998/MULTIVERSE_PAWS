@@ -205,7 +205,14 @@ function App() {
         />
       )}
       {album && (
-        <Album owned={save.owned} likes={save.likes} like={like} close={() => showAlbum(false)} />
+        <Album
+          owned={save.owned}
+          likes={save.likes}
+          like={like}
+          set={set}
+          sound={sound}
+          close={() => showAlbum(false)}
+        />
       )}
     </main>
   )
