@@ -1,0 +1,4 @@
+interface:
+  display_name: "猫狗像素立绘与动效"
+  short_description: "从指定角色资料和创作素材设计猫狗造型、分层像素立绘与角色动作，检查装框效果"
+  default_prompt: "用 $paws-character-artist 将我提供的原创角色素材做成猫狗像素立绘，设计待机与招牌动作并验收。"
