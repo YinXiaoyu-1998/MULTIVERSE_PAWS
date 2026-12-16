@@ -79,8 +79,7 @@ export const cards = packs.flatMap((pack, set) =>
 )
 export type Card = (typeof cards)[number]
 
-// The first four slots are shuffled so that the opening can start
-// with either a common dissolve or a rare flip.
+// Four distinct standard cards, followed by one foil.
 export function draw(set: number) {
   const pool = cards.filter((c) => c.set === set)
   const pick = (list: Card[]) => list.splice(Math.floor(Math.random() * list.length), 1)[0]

@@ -15,12 +15,16 @@
   height: 100%;
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
 }
 .sp-book {
-  --sp-leaf: min(49cqw, 70cqh);
+  /* A little extra width for the spine and sleeve margins. */
+  --sp-page-ratio: calc(var(--sp-card-ratio) * 1.04);
+  --sp-leaf: min(49cqw, calc(96cqh * var(--sp-page-ratio)));
   position: relative;
   width: calc(2 * var(--sp-leaf));
-  aspect-ratio: 1.44;
+  aspect-ratio: calc(2 * var(--sp-page-ratio));
+  translate: calc(var(--sp-from) + (var(--sp-to) - var(--sp-from)) * var(--sp-travel, 0)) 0;
   --sp-perspective: 4.6;
   perspective: calc(var(--sp-perspective) * var(--sp-leaf));
   border-radius: 2% / 3%;
@@ -31,11 +35,14 @@
   animation: sp-open-book 0.46s cubic-bezier(0.16, 0.66, 0.26, 1) both;
 }
 .sp-binder[data-single='true'] .sp-book {
-  --sp-leaf: min(96cqw, 70cqh);
-  width: var(--sp-leaf);
-  aspect-ratio: 0.72;
-  perspective-origin: 0 50%;
-  border-radius: 2% 4% 4% 2% / 3%;
+  --sp-leaf: min(81cqw, calc(95cqh * var(--sp-page-ratio)));
+  --sp-pan: calc(var(--sp-leaf) - 48cqw);
+}
+.sp-focus-leaf {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: pointer;
 }
 @keyframes sp-open-book {
   from {
@@ -132,7 +139,11 @@
 }
 .sp-pocket > * {
   position: absolute;
-  inset: 3% 5%;
+  inset: 0;
+  margin: auto;
+  width: min(92cqw, calc(94cqh * var(--sp-card-ratio)));
+  height: auto;
+  aspect-ratio: var(--sp-card-ratio);
   container-type: inline-size;
   border-radius: 5cqw;
 }
@@ -216,9 +227,6 @@
 .sp-rings i::after {
   right: -7%;
 }
-.sp-binder[data-single='true'] .sp-rings {
-  left: 0;
-}
 /* Keep the gutter, cast shadow and moving reflection on separate planes. */
 .sp-book[data-turn] .sp-sheet:not(.sp-turning)::after {
   background:
@@ -271,20 +279,136 @@
 .sp-pagination .sp-round:disabled {
   opacity: 0.36;
 }
-.sp-book[data-opening='true'] .sp-right {
-  animation: sp-lay-page 0.62s cubic-bezier(0.24, 0.66, 0.28, 1) both;
+
+/* Move the spine by half a leaf as the boards open and close. The book's
+   full spread stays measurable throughout a drag, even when folded. */
+.sp-book[data-edge] {
+  background: none;
+  box-shadow: none;
 }
-@keyframes sp-lay-page {
-  from {
-    transform: rotateY(-48deg);
-    filter: brightness(0.66);
-  }
-  72% {
-    transform: rotateY(-2deg);
-    filter: brightness(1.08);
-  }
-  to {
-    transform: none;
-    filter: none;
-  }
+.sp-book[data-edge]:not([data-turn]) {
+  pointer-events: none;
+}
+.sp-book[data-edge]:not([data-turn]) .sp-leather {
+  pointer-events: auto;
+}
+.sp-book[data-edge] .sp-sheet:not(.sp-turning) {
+  box-shadow: var(--sp-binding-shadow);
+}
+.sp-book[data-edge] .sp-rings {
+  opacity: 0;
+}
+.sp-book[data-edge='front'][data-turn] .sp-rings {
+  opacity: clamp(0, var(--sp-progress) * 4 - 2, 1);
+}
+.sp-book[data-edge='back'][data-turn] .sp-rings {
+  opacity: clamp(0, 2 - var(--sp-progress) * 4, 1);
+}
+.sp-sheet:has(.sp-leather) {
+  background: transparent;
+  border-radius: 3.2% / 2.8%;
+}
+.sp-leather {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  touch-action: none;
+  cursor: grab;
+  background:
+    linear-gradient(
+      90deg,
+      #090a1b99,
+      #ffffff1a 2%,
+      transparent 6%,
+      #0c081abe 8%,
+      #8d86a144 8.7%,
+      transparent 10%
+    ),
+    radial-gradient(ellipse at 30% 0%, #57557d, #30325b 52%, #171a39 100%);
+  box-shadow:
+    inset 0 0 0 0.45cqw #0d1025,
+    inset 0.7cqw 0.9cqw 0.7cqw #c8c0ff54,
+    inset -0.7cqw -0.9cqw 0.8cqw #080b24bb,
+    inset 0 0 4cqw 1cqw #0e0e2d88;
+}
+.sp-leather[data-side='back'] {
+  transform: scaleX(-1);
+}
+.sp-lining::before,
+.sp-leather::before,
+.sp-leather::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.sp-lining::before,
+.sp-leather::before {
+  inset: 0.5cqw;
+  border-radius: inherit;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='grain' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.37 .52' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='4' diffuseConstant='1' lighting-color='white'%3E%3CfeDistantLight azimuth='230' elevation='38'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23grain)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  opacity: 0.42;
+}
+.sp-leather::after {
+  inset: 2.1cqw;
+  border: max(1px, 0.27cqw) dashed #d1b89783;
+  border-radius: 2cqw;
+  box-shadow:
+    0 0.3cqw 0.25cqw #0906199e,
+    inset 0 0.35cqw 0.45cqw #09061977;
+}
+.sp-stamp {
+  position: absolute;
+  inset: 5.5% 6% 5.5% 12%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #f4cf90;
+  filter: drop-shadow(0 0.45cqw 0.25cqw #060419b8);
+  pointer-events: none;
+}
+.sp-tooling {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.sp-stamp .sp-paw-mark {
+  width: 44cqw;
+}
+.sp-stamp .sp-wordmark {
+  width: 61cqw;
+}
+.sp-leather:active {
+  cursor: grabbing;
+}
+
+/* The unprinted inside of the board stays flat beneath the last plastic leaf. */
+.sp-lining {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #090a19 0%, #161a2d 3%, #373c53 6%, #0c0f1f 6.7%, #535875 7%, transparent 8%),
+    radial-gradient(ellipse at 42% 0%, #3b4059, #272c41 68%, #191f35);
+  box-shadow:
+    inset 0 0 0 0.4cqw #111423,
+    inset 0 0 2cqw #080b1999;
+  touch-action: none;
+  cursor: grab;
+}
+.sp-lining::after {
+  content: '';
+  position: absolute;
+  inset: 1.65cqw 1.7cqw 1.65cqw 8.6cqw;
+  border: max(1px, 0.34cqw) dashed #090c19a6;
+  border-radius: 0.7cqw 2cqw 2cqw 0.7cqw;
+  box-shadow: 0 0.17cqw #c8d1ff38;
+}
+.sp-sheet:has(.sp-lining)::before {
+  display: none;
 }

@@ -3,11 +3,12 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { Gallery } from '../src/examples'
 import { Pack } from '../src/Pack'
 import { Album, Deck } from '../src/Deck'
 import { PackSound } from '../src/sound'
 import { draw } from '../src/game'
-import { CardBinder, CardStack, PackOpener, motion } from '../src/ui'
+import { CardBinder, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
 
 // Exercise the actual React handlers, using a deterministic animation clock.
 // jsdom has no rasterizer, native pointer capture or Web Animations.
@@ -38,6 +39,7 @@ window.HTMLCanvasElement.prototype.getContext = function () {
   return new Proxy(
     {
       canvas: this,
+      createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       createLinearGradient: () => ({ addColorStop() {} }),
       createRadialGradient: () => ({ addColorStop() {} }),
       translate: (x: number, y: number) => {
@@ -141,6 +143,7 @@ test('card controls advance once per reveal, and the last card returns to the pa
     />,
   )
   for (let i = 1; i <= 5; i++) {
+    assert.ok(view.container.querySelector('.sp-front .sp-trait-frame'))
     const next = view.getByRole('button', { name: i === 5 ? '下一包' : '下一张' })
     assert.equal(next.hasAttribute('disabled'), true)
     await act(async () => {
@@ -754,22 +757,27 @@ test('reduced binder keeps page bounds, the last half spread and keyboard naviga
   const { ui, book, changes } = binder(true)
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
   fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true })
-  assert.deepEqual(changes, [])
+  assert.deepEqual(changes, [-1])
+  assert.ok(ui.getByText('封面'))
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
   pointer(book, 'pointerdown', 640, 0)
   pointer(book, 'pointermove', 140, 500)
   assert.equal(book.querySelector('.sp-turning'), null)
   pointer(book, 'pointerup', 140, 600)
   fireEvent.keyDown(window, { key: 'ArrowRight' })
   fireEvent.keyDown(window, { key: 'ArrowRight' })
-  assert.deepEqual(changes, [1, 3])
-  assert.ok(ui.getByText('4 / 4'))
+  assert.deepEqual(changes, [-1, 0, 1, 3, 5])
+  assert.ok(ui.getByText('封底'))
   assert.ok(ui.getByLabelText('下一页').hasAttribute('disabled'))
+  fireEvent.click(ui.getByLabelText('上一页'))
+  assert.ok(ui.getByText('4 / 4'))
+  assert.ok(!ui.getByLabelText('下一页').hasAttribute('disabled'))
   fireEvent.click(ui.getByLabelText('上一页'))
   assert.ok(ui.getByText('2–3 / 4'))
   assert.equal(frames.size, 0)
 })
 
-test('narrow binder shows one page at a time and disconnects its size observer', () => {
+test('narrow binder keeps physical spreads while reading one face at a time and disconnects its observer', () => {
   let resize: (width: number) => void
   let disconnected = false
   const original = globalThis.ResizeObserver
@@ -785,6 +793,39 @@ test('narrow binder shows one page at a time and disconnects its size observer',
   try {
     const { ui, book, changes } = binder()
     act(() => resize(390))
+    fireEvent.click(ui.getByLabelText('上一页'))
+    tick()
+    assert.ok(ui.getByText('封面'))
+    fireEvent.click(ui.getByLabelText('翻开封面'))
+    tick()
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(ui.getByLabelText('下一页'))
+      tick()
+    }
+    assert.ok(ui.getByText('封底内侧'))
+    assert.equal(book.querySelector('.sp-left .sp-pocket')?.textContent, 'card 3')
+    assert.ok(book.querySelector('.sp-left .sp-sleeves[inert]'))
+    assert.ok(book.querySelector('.sp-right .sp-lining'))
+    assert.equal(book.dataset.edge, undefined)
+    assert.equal(book.querySelector('.sp-right .sp-pocket'), null)
+    fireEvent.click(ui.getByLabelText('合上封底'))
+    assert.ok(book.querySelector('.sp-turning.sp-right .sp-lining'))
+    assert.ok(book.querySelector('.sp-turning.sp-left .sp-leather'))
+    tick()
+    assert.ok(ui.getByText('封底'))
+    assert.equal(book.querySelector('.sp-sleeves'), null)
+    fireEvent.click(ui.getByLabelText('翻开封底'))
+    tick()
+    assert.ok(ui.getByText('封底内侧'))
+    fireEvent.click(ui.getByLabelText('上一页'))
+    tick()
+    assert.ok(ui.getByText('4 / 4'))
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(ui.getByLabelText('上一页'))
+      tick()
+    }
+    assert.deepEqual(changes, [-1, 0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0])
+    changes.length = 0
     // A rapid swipe should settle before the finger lifts, even if the
     // browser drops capture. Test both ends of the single-page animation.
     for (const [from, to] of [[800, 390], [150, 560]]) {
@@ -803,21 +844,44 @@ test('narrow binder shows one page at a time and disconnects its size observer',
     tick()
     assert.ok(ui.getByText('2 / 4'))
     pointer(book, 'pointerdown', 140, 0)
-    pointer(book, 'pointermove', 540, 950)
-    assert.ok(Math.abs(parseFloat(book.style.getPropertyValue('--sp-angle')) + 60) < 0.01)
+    pointer(book, 'pointermove', 320, 950)
+    assert.ok(Math.abs(parseFloat(book.style.getPropertyValue('--sp-angle')) + 120) < 0.01)
+    assert.equal(book.querySelector('.sp-turning.sp-left')?.textContent, 'card 1')
+    assert.equal(book.querySelector('.sp-turning.sp-right')?.textContent, 'card 0')
+    pointer(book, 'pointermove', 540, 1100)
     pointer(book, 'pointerup', 540, 1800)
     tick()
     assert.ok(ui.getByText('1 / 4'))
     fireEvent.click(ui.getByLabelText('下一页'))
-    assert.equal(book.querySelectorAll('.sp-turning').length, 1)
+    assert.equal(book.querySelectorAll('.sp-turning').length, 2)
+    assert.equal(book.querySelector('.sp-turning.sp-right .sp-pocket')?.textContent, 'card 0')
+    assert.equal(book.querySelector('.sp-turning.sp-left .sp-pocket')?.textContent, 'card 1')
+    assert.equal(book.querySelector('.sp-right:not(.sp-turning) .sp-pocket')?.textContent, 'card 2')
+    assert.equal(ui.getAllByText('card 0').length, 1)
     tick()
     assert.ok(ui.getByText('2 / 4'))
-    assert.equal(book.querySelector('.sp-left'), null)
+    const left = book.querySelector('.sp-left')
+    const right = book.querySelector('.sp-right')
+    assert.equal(left?.textContent, 'card 1')
+    assert.equal(right?.textContent, 'card 2')
+    assert.ok(right?.querySelector('.sp-sleeves[inert]'))
+    fireEvent.click(ui.getByLabelText('查看第 3 页'))
+    assert.equal(book.querySelector('.sp-turning'), null)
+    assert.equal(book.dataset.pan, '1')
+    tick()
+    assert.ok(ui.getByText('3 / 4'))
+    assert.equal(book.querySelector('.sp-left'), left)
+    assert.equal(book.querySelector('.sp-right'), right)
+    assert.ok(left?.querySelector('.sp-sleeves[inert]'))
+    assert.ok(right?.querySelector('.sp-sleeves:not([inert])'))
+    // An interrupted sheet turn cannot replace the spread when the camera widens.
     fireEvent.click(ui.getByLabelText('下一页'))
     act(() => resize(1000))
     tick()
     assert.ok(ui.getByText('2–3 / 4'))
-    assert.deepEqual(changes, [1, 0, 1, 0, 1])
+    assert.equal(book.querySelector('.sp-left'), left)
+    assert.equal(book.querySelector('.sp-right'), right)
+    assert.deepEqual(changes, [1, 0, 1, 0, 1, 2])
     ui.unmount()
     assert.ok(disconnected)
   } finally {
@@ -841,13 +905,14 @@ test('swipes from the binding margin and backdrop clicks never close the album',
     <Album
       owned={[0]}
       likes={[]}
-      set={0}
       sound={new PackSound()}
       like={() => {}}
       close={() => closed++}
     />,
   )
   const dialog = ui.getByRole('dialog', { name: '卡册' })
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
   const card = ui.getByLabelText(/彗尾/)
   for (const kind of ['mouse', 'touch']) {
     for (const zone of ['.shelf', '.sp-desk', '.sp-book']) {
@@ -885,7 +950,6 @@ test('album keeps the selected series and restores the spread after removing the
       <Album
         owned={[0, 16]}
         likes={likes}
-        set={2}
         sound={sound}
         like={(id) => setLikes(likes.filter((n) => n !== id))}
         close={() => assert.fail('unexpected close')}
@@ -893,18 +957,194 @@ test('album keeps the selected series and restores the spread after removing the
     )
   }
   const ui = render(<Collection />)
+  assert.ok(ui.getByText('封面'))
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
+  assert.ok(ui.getByText('1 / 5'))
+  fireEvent.click(ui.getByLabelText('下一页'))
+  tick()
   assert.ok(ui.getByText('2–3 / 5'))
   fireEvent.click(ui.getByLabelText('四宫格'))
+  assert.ok(ui.getByText('2–3 / 10'))
+  fireEvent.click(ui.getByLabelText('下一页'))
+  tick()
   assert.ok(ui.getByText('4–5 / 10'))
   fireEvent.click(ui.getByLabelText('只看收藏'))
   assert.equal(ui.container.querySelectorAll('.pocket-card').length, 1)
   fireEvent.click(ui.getByLabelText(/浪花/))
   assert.ok(ui.getByText('NO. 017'))
+  assert.ok(ui.container.querySelector('.detail .sp-trait-frame'))
   fireEvent.click(ui.getByLabelText('取消收藏'))
   fireEvent.click(ui.getByLabelText('返回卡册'))
   assert.ok(ui.getByText(/点亮卡牌/))
   fireEvent.click(ui.getByLabelText('只看收藏'))
   assert.ok(ui.getByText('4–5 / 10'))
   assert.ok(ui.getByLabelText(/浪花/))
-  assert.equal(ui.container.querySelectorAll('.pocket-card svg').length, 0)
+  assert.ok(ui.container.querySelector('.pocket-card .sp-trait-frame'))
+  assert.equal(ui.container.querySelectorAll('.pocket-card > svg').length, 0)
+})
+
+test('frame edits carry through stack, reveal, binder and back without losing the selection', () => {
+  const ui = render(<Gallery />)
+  const choose = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  choose('卡框')
+  choose('UR')
+  choose('长剑')
+  for (const entry of ['卡堆', '揭牌', '闪卡', '卡册']) {
+    choose(entry)
+    if (entry === '卡册') {
+      choose('翻开封面')
+      tick()
+    }
+    const cards = ui.container.querySelectorAll<HTMLElement>('main .sp-trait-frame')
+    assert.ok(cards.length > 0, entry)
+    for (const card of cards) {
+      assert.equal(card.style.aspectRatio, String(cardGeometry.ratio))
+      assert.equal(card.querySelector('[role="img"]')?.getAttribute('aria-label'), 'UR，圣杯、长剑')
+      assert.equal(card.querySelectorAll('[data-trait]').length, 2)
+      assert.equal(card.querySelector('[data-inlay]'), null)
+    }
+  }
+  choose('卡框')
+  assert.equal(ui.getByRole('button', { name: 'UR' }).getAttribute('aria-pressed'), 'true')
+  choose('无特质')
+  choose('卡堆')
+  assert.ok(ui.container.querySelector('.sp-front [aria-label="UR，无特质"]'))
+  assert.equal(ui.container.querySelector('.sp-counter .sp-sr-only')?.textContent, '')
+  assert.ok(ui.container.querySelector('.sp-front[aria-hidden="true"]'))
+  assert.equal(ui.container.querySelector<HTMLElement>('.sp-stack')?.style.aspectRatio, String(cardGeometry.ratio))
+})
+
+test('the gold burst only appears on a committed opening with motion enabled', () => {
+  for (const reduced of [false, true]) {
+    let started = 0
+    const ui = render(
+      <Pack set={0} choose={() => {}} sound={new PackSound()} goldBurst reduced={reduced}
+        onStart={() => started++} onOpen={() => {}} />
+    )
+    const seal = ui.getByRole('button', { name: /撕开/ })
+    fireEvent.pointerDown(seal, { pointerType: 'touch', clientX: 40 })
+    fireEvent.pointerCancel(seal, { pointerType: 'touch', clientX: 40 })
+    assert.equal(started, 0)
+    assert.equal(ui.container.querySelector('.sp-gold-burst'), null)
+    fireEvent.click(seal, { detail: 0 })
+    assert.equal(started, 1)
+    assert.equal(!!ui.container.querySelector('.sp-gold-burst'), !reduced)
+    ui.unmount()
+  }
+})
+
+test('both static portrait studies can be inspected without a frame and follow the frame selection', () => {
+  const ui = render(<Gallery />)
+  const press = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const gems = (name: string) => {
+    const figure = ui.getByRole('img', { name }).closest('figure')!
+    return Array.from(figure.querySelectorAll('[data-trait]'), (gem) => gem.getAttribute('data-trait'))
+  }
+  press('立绘')
+  assert.deepEqual(gems('宫本武藏'), ['长剑'])
+  assert.deepEqual(gems('乔治·华盛顿'), ['权杖', '长剑'])
+  press('卡框')
+  press('星币')
+  press('UR')
+  press('立绘')
+  assert.equal(ui.getAllByRole('img', { name: 'UR，圣杯、星币' }).length, 2)
+  press('原画')
+  assert.equal(ui.container.querySelectorAll('.sp-trait-frame').length, 0)
+  for (const name of ['宫本武藏', '乔治·华盛顿']) {
+    const art = ui.getByRole('img', { name }) as HTMLCanvasElement
+    assert.equal(art.width / art.height, cardGeometry.ratio)
+  }
+  press('卡框')
+  press('无特质')
+  press('立绘')
+  assert.equal(ui.getAllByRole('img', { name: 'UR，无特质' }).length, 2)
+  press('卡框')
+  press('重新演示')
+  press('立绘')
+  assert.deepEqual(gems('宫本武藏'), ['长剑'])
+  assert.deepEqual(gems('乔治·华盛顿'), ['权杖', '长剑'])
+})
+
+test('the last sleeve turns over a fixed lining before the board can close', () => {
+  function OddBook() {
+    const [page, go] = React.useState(4)
+    return <CardBinder columns={2} pages={Array.from({ length: 5 }, (_, i) => ['page ' + i])}
+      cover="inside" page={page} onPageChange={go} />
+  }
+  const ui = render(<OddBook />)
+  const book = ui.container.querySelector<HTMLElement>('.sp-book')!
+  book.getBoundingClientRect = () => new window.DOMRect(100, 0, 800, 560)
+  pointer(book, 'pointerdown', 850, 0)
+  pointer(book, 'pointermove', 650, 400)
+  assert.equal(book.dataset.edge, undefined)
+  assert.ok(book.querySelector('.sp-right:not(.sp-turning) .sp-lining'))
+  assert.equal(book.querySelectorAll('.sp-turning.sp-left .sp-pocket:empty').length, 4)
+  assert.equal(book.querySelector('.sp-leather'), null)
+  pointer(book, 'pointercancel', 650, 500)
+  tick()
+  assert.ok(ui.getByText('4–5 / 5'))
+  fireEvent.click(ui.getByLabelText('下一页'))
+  tick()
+  assert.ok(ui.getByText('封底内侧'))
+  assert.equal(book.querySelectorAll('.sp-left .sp-pocket:empty').length, 4)
+  assert.equal(book.querySelector('.sp-back'), null)
+  fireEvent.click(ui.getByLabelText('合上封底'))
+  assert.equal(book.dataset.edge, 'back')
+  assert.ok(book.querySelector('.sp-left:not(.sp-turning) .sp-sleeves'))
+  tick()
+  assert.ok(ui.getByText('封底'))
+})
+
+test('album keeps empty slots empty behind the last sleeve and preserves both boards across density changes', () => {
+  mockDialog()
+  const ui = render(<Album owned={[32]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
+  const click = (name:string) => {
+    fireEvent.click(ui.getByLabelText(name))
+    tick()
+  }
+  for (let i=0;i<4;i++) click('下一页')
+  assert.ok(ui.getByText('封底内侧'))
+  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 9)
+  assert.equal(ui.container.querySelector('.sp-back'), null)
+  click('四宫格')
+  assert.ok(ui.getByText('10 / 10'))
+  assert.ok(ui.getByLabelText('合上封底'))
+  click('合上封底')
+  click('九宫格')
+  assert.ok(ui.getByText('封底'))
+  click('翻开封底')
+  assert.ok(ui.getByText('封底内侧'))
+})
+
+test('the gallery uses only numbers for stack and reveal samples, with unique binder locations', () => {
+  const ui = render(<Gallery />)
+  const click = (name: string) => {
+    fireEvent.click(ui.getByRole('button', { name }))
+    tick()
+  }
+  function numbers() {
+    return Array.from(ui.container.querySelectorAll('.sample-number'), (el) => {
+      assert.equal(el.childElementCount, 0)
+      return el.textContent
+    })
+  }
+  for (const tab of ['卡堆', '揭牌', '卡背']) {
+    click(tab)
+    if (tab === '卡背') click('翻到正面')
+    assert.deepEqual(numbers(), ['01'])
+  }
+  click('卡册')
+  click('翻开封面')
+  const all = numbers()
+  for (let i = 0; i < 2; i++) {
+    click('下一页')
+    all.push(...numbers())
+  }
+  assert.deepEqual(all, Array.from({ length: 20 }, (_, i) => Math.floor(i / 4 + 1) + '-' + (i % 4 + 1)))
+  click('下一页')
+  assert.deepEqual(numbers(), [])
+  assert.equal(ui.container.querySelectorAll('.sp-pocket:empty').length, 4)
+  click('上一页')
+  assert.deepEqual(numbers(), all.slice(-8))
 })

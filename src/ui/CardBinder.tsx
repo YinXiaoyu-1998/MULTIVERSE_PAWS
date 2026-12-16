@@ -1,12 +1,7 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type PointerEvent,
-  type ReactNode,
-} from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { cardGeometry } from './geometry'
+import { PawMark, Wordmark } from './CardBack'
 import { RoundButton } from './Controls'
 import { pageFalls, shouldTurnPage } from './gestures'
 import {
@@ -23,6 +18,7 @@ export type CardBinderProps = MotionOptions & {
   pages: readonly (readonly ReactNode[])[]
   columns: 2 | 3
   cover: ReactNode
+  /** -1: closed front, 0…n-1: card pages, n: rear lining, n+1: closed back. */
   page: number
   onPageChange: (page: number) => void
 }
@@ -78,32 +74,61 @@ function Book({
   const drag = useRef<Drag | null>(null)
   const moved = useRef(false)
   const frame = useRef(0)
-  const [opening, setOpening] = useState(!reduced)
   const [turn, setTurn] = useState<Direction | null>(null)
-  const last = pages.length - 1
-  const current = Math.max(0, Math.min(last, page))
-  const right = single ? current : Math.ceil(current / 2) * 2
-  const first = Math.max(0, single ? right : right - 1)
-  const next = right + 1
-  const previous = right - (single ? 1 : 2)
+  // Every sleeve has two opaque faces. The camera may move between the
+  // two open pages without turning anything, but never changes their pairing.
+  const count = pages.length
+  const current = Math.max(-1, Math.min(count + 1, page))
+  const closedFront = current === -1
+  const closedBack = current === count + 1
+  const firstCover = -2
+  const lining = Math.ceil(count / 2) * 2
+  const lastCover = lining + 1
+  function spread(index: number) {
+    if (index < 0) return firstCover
+    if (index > count) return lastCover + 1
+    return Math.ceil(index / 2) * 2
+  }
+  const right = spread(current)
+  const first = single ? current : Math.max(0, right - 1)
+  const next = closedFront ? 0 : single ? current + 1 : Math.min(count + 1, right + 1)
+  const previous = single ? current - 1 : Math.max(-1, Math.min(count, right - 2))
+  const targetOf = (direction: Direction) => (direction === 1 ? next : previous)
+  const isPan = (direction: Direction) => spread(targetOf(direction)) === right
+  const destination = turn ? targetOf(turn) : current
+  const front = Math.min(right, spread(destination))
+  const under = Math.max(right, spread(destination))
+  const folding = front !== under
+  const edge = front === firstCover ? 'front' : under > lining ? 'back' : undefined
+  function camera(index: number) {
+    if (index < 0) return '-25%'
+    if (index > count) return '25%'
+    if (!single) return '0%'
+    return index === count || index % 2 === 0 ? 'calc(-1 * var(--sp-pan))' : 'var(--sp-pan)'
+  }
 
   useLayoutEffect(() => {
     setTurn(null)
     return () => {
-      cancelAnimationFrame(frame.current)
+      if (frame.current) cancelAnimationFrame(frame.current)
       frame.current = 0
       drag.current = null
     }
-  }, [single, reduced, columns, page, last])
+  }, [single, reduced, columns, page, count])
 
-  function paint(progress: number, grip: number) {
+  function paint(progress: number, grip: number, direction: Direction) {
     const element = book.current!
     const style = element.style
-    const pose = sheetPose(progress, single, grip)
+    const pose = sheetPose(progress, grip)
+    const pan = isPan(direction)
+    const travel = pan ? progress : pose.framing
+    style.setProperty('--sp-travel', String(direction === 1 ? travel : 1 - travel))
+    if (pan) return
     // Accelerated canvas layers can survive backface culling in the browser.
     // Hide the entire reverse subtree at the same angle as the page edge.
-    const face = single || progress <= 0.5 ? 'right' : 'left'
+    const face = pose.face
     if (element.dataset.face !== face) element.dataset.face = face
+    style.setProperty('--sp-progress', String(progress))
     style.setProperty('--sp-angle', pose.angle)
     style.setProperty('--sp-lift', pose.lift)
     style.setProperty('--sp-shade', pose.shade)
@@ -112,13 +137,13 @@ function Book({
   }
 
   function available(direction: Direction) {
-    return direction === 1 ? next <= last : previous >= 0
+    return direction === 1 ? !closedBack : !closedFront
   }
 
   function finish(direction: Direction, progress: number, commit: boolean, grip = 1) {
-    setOpening(false)
-    const target = direction === 1 ? next : previous
-    if (commit) {
+    const target = targetOf(direction)
+    const panning = isPan(direction)
+    if (commit && !panning) {
       sound?.unlock()
       sound?.play('swipe')
     }
@@ -128,15 +153,16 @@ function Book({
     }
     const from = direction === 1 ? progress : 1 - progress
     const to = commit === (direction === 1) ? 1 : 0
-    const { turn, reset, settle } = motion.binder
-    const duration = Math.max(settle, (commit ? turn : reset) * Math.abs(to - from))
+    const { turn, pan, reset, settle } = motion.binder
+    const travelTime = panning ? pan : turn
+    const duration = Math.max(settle, (commit ? travelTime : reset) * Math.abs(to - from))
     const start = performance.now()
     setTurn(direction)
-    paint(from, grip)
+    paint(from, grip, direction)
     function tick(now: number) {
       const t = Math.min(1, Math.max(0, (now - start) / duration))
       const eased = progress ? 1 - (1 - t) ** 3 : t * t * (3 - 2 * t)
-      paint(from + (to - from) * eased, grip)
+      paint(from + (to - from) * eased, grip, direction)
       if (t < 1) frame.current = requestAnimationFrame(tick)
       else {
         frame.current = 0
@@ -165,7 +191,6 @@ function Book({
 
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || frame.current || drag.current) return
-    setOpening(false)
     moved.current = false
     const bounds = e.currentTarget.getBoundingClientRect()
     const width = bounds.width || e.currentTarget.offsetWidth
@@ -204,8 +229,15 @@ function Book({
       )
         return
       d.direction = direction
-      d.radius = sheetRadius(d.x - d.left, d.width, single, direction)
-      d.grip = d.radius / (single ? d.width : d.width / 2)
+      if (isPan(direction)) {
+        // The two stops are symmetric about the viewport centre.
+        const desk = e.currentTarget.parentElement!.getBoundingClientRect()
+        const distance = Math.abs(2 * (d.left - desk.left) + d.width - desk.width)
+        d.radius = desk.width && distance > 0 ? distance : d.width / 2
+      } else {
+        d.radius = sheetRadius(d.x - d.left, d.width, direction)
+        d.grip = d.radius / (d.width / 2)
+      }
       if (!reduced) setTurn(direction)
     }
     const distance = d.direction * dx
@@ -213,13 +245,15 @@ function Book({
     // to extend a drag, but never rewind to a stale release coordinate.
     if (releasing && distance < d.distance) return
     d.distance = distance
-    d.progress = sheetProgress(d.distance, d.radius, single, d.direction)
-    if (pageFalls(d.progress, d.distance, d.width, single)) {
+    d.progress = isPan(d.direction)
+      ? Math.min(1, Math.max(0, d.distance / d.radius))
+      : sheetProgress(d.distance, d.radius)
+    if (pageFalls(d.progress, d.distance, d.width / 2, single)) {
       // Detach this pointer first. Cancellation, recapture and a final click
       // cannot undo the fall or advance a second page.
       drag.current = null
       finish(d.direction, d.progress, true, d.grip)
-    } else if (!reduced) paint(d.direction === 1 ? d.progress : 1 - d.progress, d.grip)
+    } else if (!reduced) paint(d.direction === 1 ? d.progress : 1 - d.progress, d.grip, d.direction)
   }
   function release(e: PointerEvent<HTMLDivElement>, cancelled = false) {
     if (!cancelled) move(e, true)
@@ -228,48 +262,89 @@ function Book({
     drag.current = null
     if (!d.direction) return
     const commit =
-      !cancelled && shouldTurnPage(d.distance, d.width, e.timeStamp - d.start, d.progress, single)
+      !cancelled &&
+      shouldTurnPage(
+        d.distance,
+        single ? d.width / 2 : d.width,
+        e.timeStamp - d.start,
+        d.progress,
+        single,
+      )
     finish(d.direction, d.progress, commit, d.grip)
   }
 
-  // On a forward turn the old right page and new left page are the two
-  // faces of one sheet. A backward turn runs exactly that geometry in reverse.
-  const front = turn === -1 ? previous : right
-  const under = turn === 1 ? right + (single ? 1 : 2) : right
   function sheet(index: number, side: 'left' | 'right', turning = false) {
-    const items = pages[index]
+    if (index < firstCover || index > lastCover) return null
+    const frontBoard = index === firstCover
+    const outside = frontBoard || index === lastCover
+    const insideBack = index === lining
+    const peek = single && !outside && index !== (current === count ? lining : current)
+    const canPan = peek && index >= 0 && (index < count || insideBack)
+    // Each face has its own pockets. An unassigned face contains no cards.
+    const items = pages[index] ?? []
     return (
       <div
         key={index}
         className={'sp-sheet sp-' + side + (turning ? ' sp-turning' : '')}
         data-page={index}
+        data-peek={peek || undefined}
         inert={turn !== null}
       >
-        {items ? (
-          <div className="sp-sleeves" data-columns={columns}>
+        {outside ? (
+          <button
+            type="button"
+            className="sp-control sp-leather"
+            data-side={frontBoard ? 'front' : 'back'}
+            aria-label={frontBoard ? '翻开封面' : '翻开封底'}
+            onClick={() => step(frontBoard ? 1 : -1)}
+          >
+            {frontBoard && <CoverStamp />}
+          </button>
+        ) : insideBack ? (
+          <button
+            type="button"
+            className="sp-control sp-lining"
+            aria-label={peek ? '查看封底内侧' : '合上封底'}
+            onClick={() => step(1)}
+          />
+        ) : index === -1 ? (
+          cover
+        ) : (
+          <div className="sp-sleeves" data-columns={columns} inert={peek}>
             {Array.from({ length: columns ** 2 }, (_, i) => (
               <div className="sp-pocket" key={i}>
                 {items[i]}
               </div>
             ))}
           </div>
-        ) : (
-          cover
+        )}
+        {canPan && !insideBack && !turn && (
+          <button
+            type="button"
+            className="sp-control sp-focus-leaf"
+            aria-label={`查看第 ${index + 1} 页`}
+            onClick={() => step(side === 'left' ? -1 : 1)}
+          />
         )}
       </div>
     )
   }
-  const end = Math.min(right, last)
+  const end = single ? current : Math.min(right, count - 1)
   return (
     <>
       <div
         className="sp-book"
+        style={
+          {
+            '--sp-card-ratio': cardGeometry.ratio,
+            '--sp-from': camera(current),
+            '--sp-to': camera(destination),
+          } as React.CSSProperties
+        }
         ref={book}
-        data-turn={turn}
-        data-opening={opening}
-        onAnimationEnd={(e) => {
-          if (e.animationName === 'sp-lay-page') setOpening(false)
-        }}
+        data-turn={folding ? turn : undefined}
+        data-pan={turn && !folding ? turn : undefined}
+        data-edge={edge}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={release}
@@ -284,10 +359,10 @@ function Book({
           if (turn || (moved.current && e.detail)) e.stopPropagation()
         }}
       >
-        {!single && sheet(front - 1, 'left')}
-        {sheet(under, 'right')}
-        {turn && sheet(front, 'right', true)}
-        {turn && !single && sheet(front + 1, 'left', true)}
+        {sheet(front - 1, 'left')}
+        {under <= lining && sheet(under, 'right')}
+        {folding && sheet(front, 'right', true)}
+        {folding && sheet(under - 1, 'left', true)}
         <div className="sp-rings" aria-hidden>
           <i />
           <i />
@@ -295,16 +370,58 @@ function Book({
         </div>
       </div>
       <div className="sp-pagination">
-        <RoundButton aria-label="上一页" disabled={previous < 0} onClick={() => step(-1)}>
+        <RoundButton aria-label="上一页" disabled={closedFront} onClick={() => step(-1)}>
           <ChevronLeft />
         </RoundButton>
         <span aria-live="polite" aria-atomic="true">
-          {first === end ? end + 1 : first + 1 + '–' + (end + 1)} / {pages.length}
+          {closedFront ? (
+            '封面'
+          ) : closedBack ? (
+            '封底'
+          ) : first >= count ? (
+            '封底内侧'
+          ) : (
+            <>
+              {first === end ? end + 1 : first + 1 + '–' + (end + 1)} / {pages.length}
+            </>
+          )}
         </span>
-        <RoundButton aria-label="下一页" disabled={next > last} onClick={() => step(1)}>
+        <RoundButton aria-label="下一页" disabled={closedBack} onClick={() => step(1)}>
           <ChevronRight />
         </RoundButton>
       </div>
     </>
+  )
+}
+
+function CoverStamp() {
+  return (
+    <span className="sp-stamp" aria-hidden>
+      <svg className="sp-tooling" viewBox="0 0 160 200" preserveAspectRatio="none">
+        {[0, 1, 2, 3].map((i) => (
+          <g
+            key={i}
+            transform={`translate(${i % 2 ? 160 : 0} ${i > 1 ? 200 : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})`}
+          >
+            <path
+              d="M1 101V1H81M4 101V19Q19 19 19 4H81M4 34Q7 22 17 20Q25 16 24 11Q23 7 20 10M4 26Q8 19 10 24T6 28"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth=".65"
+            />
+            <path d="M4 4Q13 4 14 14Q4 13 4 4M26 8Q34 5 41 8Q34 11 26 8" fill="currentColor" />
+          </g>
+        ))}
+        {[24, 176].map((y) => (
+          <g key={y} transform={`translate(80 ${y})`} fill="currentColor">
+            <path d="M-50 0L-15 -1L-10 0L-15 1ZM50 0L15 -1L10 0L15 1ZM0 -8Q1 -1 7 0Q1 1 0 8Q-1 1 -7 0Q-1 -1 0 -8" />
+            <circle cx="-8" r=".8" />
+            <circle cx="8" r=".8" />
+          </g>
+        ))}
+      </svg>
+      <PawMark />
+      <Wordmark />
+    </span>
   )
 }

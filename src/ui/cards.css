@@ -1,5 +1,5 @@
 .sp-deck {
-  --sp-card: min(76vw, 38.25dvh, 396px);
+  --sp-card: min(76vw, 52dvh, 448px);
   --sp-paper: #fffdf6;
 }
 .sp-deck {
@@ -32,7 +32,6 @@
 .sp-stack {
   position: relative;
   width: var(--sp-card-width, var(--sp-card));
-  aspect-ratio: 152/266;
   perspective: 1150px;
   /* Reserve room for tilted corners without shifting the touch target between cards. */
   margin-top: calc(var(--sp-card-width, var(--sp-card)) * 0.045);
@@ -42,7 +41,6 @@
 .sp-reverse,
 .sp-front,
 .sp-layer,
-.sp-back,
 .sp-frame,
 .sp-top-card,
 .sp-flip,
@@ -53,10 +51,6 @@
   height: 100%;
   border-radius: var(--sp-radius-card);
 }
-.sp-back,
-.sp-frame {
-  box-shadow: var(--sp-card-shadow);
-}
 .sp-top-card {
   touch-action: none;
   cursor: grab;
@@ -65,8 +59,8 @@
 .sp-top-card:active {
   cursor: grabbing;
 }
-.sp-back,
 .sp-frame {
+  box-shadow: var(--sp-card-shadow);
   overflow: hidden;
   backface-visibility: hidden;
 }
@@ -75,25 +69,25 @@
   backface-visibility: hidden;
 }
 .sp-back {
-  border: 1.15cqw solid #20164f;
-  background: #251854;
-  outline: 1px solid #ebe2bd;
-  outline-offset: -1.4cqw;
+  position: relative;
+  width: 100%;
+  filter: drop-shadow(var(--sp-card-shadow));
+  pointer-events: none;
 }
-.sp-back canvas,
-.sp-back img {
+.sp-back > svg {
+  display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
 }
-.sp-back i {
-  position: absolute;
-  inset: 2.1cqw;
-  border: 1px solid #ebda96;
-  border-radius: 1.9cqw;
-  box-shadow:
-    0 0 0 0.55cqw #292258,
-    0 0 0 0.8cqw #fffeea90;
+.sp-sigil-star {
+  animation: sp-sigil-light 2.6s ease-in-out alternate infinite;
+}
+.sp-sigil-star:nth-child(even) {
+  animation-delay: -1.4s;
+}
+@keyframes sp-sigil-light {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
 }
 .sp-layer {
   pointer-events: none;
@@ -228,22 +222,6 @@
     transform: scale(2.2);
   }
 }
-.sp-back i:after,
-.sp-back i:before {
-  content: '';
-  position: absolute;
-  right: -2.4cqw;
-  top: 8%;
-  width: 5cqw;
-  aspect-ratio: 1;
-  background: white;
-  clip-path: polygon(50% 0, 60% 40%, 95% 50%, 60% 60%, 50% 100%, 40% 60%, 5% 50%, 40% 40%);
-  animation: sp-twinkle 2.3s alternate infinite;
-}
-.sp-back i:after {
-  top: 2%;
-  animation-delay: -1s;
-}
 .sp-leaving .sp-accessory {
   opacity: 0;
   pointer-events: none;
@@ -284,12 +262,12 @@
 }
 @media (max-width: 700px), (max-height: 600px) {
   .sp-deck {
-    --sp-card: min(77vw, 38.25dvh);
+    --sp-card: min(77vw, 51dvh);
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .sp-deck {
-    --sp-card: 47dvh;
+    --sp-card: min(64dvh, 34vw);
     gap: 0;
   }
   .sp-deck .sp-counter,
@@ -317,4 +295,39 @@
   .sp-action b svg {
     width: 14px;
   }
+}
+
+.sp-trait-frame {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  filter: drop-shadow(var(--sp-card-shadow));
+}
+.sp-artwork,
+.sp-trait-frame > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sp-artwork {
+  clip-path: inset(1.5% 1.67%);
+  overflow: hidden;
+}
+.sp-artwork > :is(canvas, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  object-fit: cover;
+}
+.sp-trait-frame > svg {
+  pointer-events: none;
+}
+.sp-gem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  stroke-linejoin: round;
 }

@@ -1,5 +1,15 @@
+import { cardGeometry } from './geometry'
+
 type Context = CanvasRenderingContext2D
-export const packGeometry = { width: 320, height: 464, seam: 47 } as const
+// Leave room around the stack for the side folds and both sealed ends.
+const width = 320
+const cardWidth = width - 2 * 25
+const seam = 47
+export const packGeometry = {
+  width,
+  height: Math.round(cardWidth / cardGeometry.ratio) + 2 * seam,
+  seam,
+} as const
 const { width: W, height: H, seam: SEAM } = packGeometry
 export type PrintSource = HTMLCanvasElement | HTMLImageElement | ImageBitmap
 

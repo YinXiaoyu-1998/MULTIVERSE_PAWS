@@ -19,3 +19,59 @@
   --sp-gold: #b1530b;
   --sp-gold-rim: #ffca42;
 }
+
+.sp-back {
+  --sp-outline: #140f2c;
+  --sp-light: #fff5b7;
+  --sp-shade: #86522f;
+}
+.sp-trait-frame {
+  --sp-outline: #17132c;
+  --sp-enamel: #252744;
+  --sp-light: #fff;
+  --sp-metal: #edf6ff;
+  --sp-shade: #92a1c0;
+}
+.sp-trait-frame[data-rarity='R'] {
+  --sp-enamel: #082060;
+  --sp-light: #b3f6ff;
+  --sp-metal: #3daaff;
+  --sp-shade: #1753c5;
+}
+.sp-trait-frame[data-rarity='SR'] {
+  --sp-enamel: #38185c;
+  --sp-light: #f7ceff;
+  --sp-metal: #c277ff;
+  --sp-shade: #722bc9;
+}
+.sp-trait-frame[data-rarity='SSR'] {
+  --sp-outline: #34192a;
+  --sp-enamel: #461629;
+  --sp-light: #fff9b3;
+  --sp-metal: #ffca48;
+  --sp-shade: #b55a14;
+}
+.sp-trait-frame[data-rarity='UR'] {
+  --sp-enamel: #251657;
+  --sp-shade: #6a45bc;
+}
+:is(.sp-gem, .sp-trait-frame) [data-trait='圣杯'] {
+  --sp-gem: #ef1634;
+  --sp-gem-deep: #bd0328;
+  --sp-gem-light: #ff9080;
+}
+:is(.sp-gem, .sp-trait-frame) [data-trait='权杖'] {
+  --sp-gem: #00ba69;
+  --sp-gem-deep: #046644;
+  --sp-gem-light: #8fff9c;
+}
+:is(.sp-gem, .sp-trait-frame) [data-trait='长剑'] {
+  --sp-gem: #09091a;
+  --sp-gem-deep: #040414;
+  --sp-gem-light: #666780;
+}
+:is(.sp-gem, .sp-trait-frame) [data-trait='星币'] {
+  --sp-gem: #ffbe00;
+  --sp-gem-deep: #ed8700;
+  --sp-gem-light: #fffd68;
+}

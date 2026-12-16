@@ -14,7 +14,7 @@ import { PackSound } from './sound'
 import { Pack } from './Pack'
 import { Album, Deck } from './Deck'
 import { cards, draw, type Card } from './game'
-import { RoundButton, ActionButton, useReducedMotion } from './ui'
+import { RoundButton, ActionButton, useReducedMotion, PawMark, Wordmark, gameName } from './ui'
 import './ui/styles.css'
 import './style.css'
 import './deck.css'
@@ -78,23 +78,10 @@ function Background() {
 
 function Logo() {
   return (
-    <div className="brand">
-      <svg viewBox="0 0 36 32" aria-hidden shapeRendering="crispEdges">
-        <path
-          fill="#262658"
-          d="M3 11V4h5v2h3v2h2V7h8v1h2V6h3V4h5v9h2v3h2v9h-2v3h-4v2H6v-2H2v-3H0v-9h2v-5z"
-        />
-        <path
-          fill="#fff8ef"
-          d="M5 7h2v2h3v2h4V9h6v2h4V9h3V7h2v7h2v3h2v7h-2v2h-3v2H7v-2H4v-2H2v-7h2v-4h1z"
-        />
-        <path fill="#ffa73d" d="M4 16v-3h1V7h2v2h3v2h4V9h4v4h-2v2h-3v2H4zM27 9V7h2v6h-5V9z" />
-        <path fill="#fe909b" d="M6 10h2v2h2v2H6zM5 22h5v2H5zM25 22h5v2h-5z" />
-        <path fill="#292451" d="M9 17h3v5H9zM23 17h3v5h-3zM16 20h3v2h2v2h-2v-1h-3v1h-2v-2h2z" />
-        <path fill="#ffcb36" d="M16 0h2v3h3v2h-3v3h-2V5h-3V3h3z" />
-      </svg>
-      <h1>星爪卡社</h1>
-    </div>
+    <h1 className="brand" aria-label={gameName}>
+      <PawMark />
+      <Wordmark />
+    </h1>
   )
 }
 
@@ -114,7 +101,8 @@ function read(): Save {
 function App() {
   const [set, choose] = useState(0)
   const [pack, setPack] = useState<Card[] | null>(null)
-  const [busy, setBusy] = useState(false)
+  const pending = useRef<Card[] | null>(null)
+  const [burst, setBurst] = useState<'normal' | 'gold' | null>(null)
   const [album, showAlbum] = useState(false)
   const [save, update] = useState<Save>(read)
   const [sound] = useState(() => new PackSound())
@@ -141,10 +129,18 @@ function App() {
     sound.play('switch')
     update({ ...save, muted: !save.muted })
   }
-  function open() {
+  function start() {
+    // Only a committed tear rolls the pack. The animation and reveal use this same draw.
     const result = draw(set)
+    pending.current = result
+    setBurst(result.some((card) => card.rank === 'SSR') ? 'gold' : 'normal')
+  }
+  function open() {
+    const result = pending.current
+    if (!result) return
+    pending.current = null
     setPack(result)
-    setBusy(false)
+    setBurst(null)
     update((prev) => ({ ...prev, owned: [...new Set([...prev.owned, ...result.map((c) => c.id)])] }))
   }
   function like(id: number) {
@@ -162,7 +158,7 @@ function App() {
         <Logo />
         <div className="tools">
           <button
-            disabled={busy}
+            disabled={!!burst}
             className="sp-control sp-pill book"
             onClick={() => {
               sound.unlock()
@@ -199,7 +195,8 @@ function App() {
           set={set}
           choose={choose}
           sound={sound}
-          onStart={() => setBusy(true)}
+          onStart={start}
+          goldBurst={burst === 'gold'}
           onOpen={open}
           reduced={reduced}
         />
@@ -209,7 +206,6 @@ function App() {
           owned={save.owned}
           likes={save.likes}
           like={like}
-          set={set}
           sound={sound}
           close={() => showAlbum(false)}
         />

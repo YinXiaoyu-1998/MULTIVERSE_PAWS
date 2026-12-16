@@ -5,6 +5,7 @@ export const motion = {
   tapSlop: 8,
   binder: {
     turn: 520,
+    pan: 305,
     reset: 260,
     settle: 145,
     zoom: 320,
@@ -19,7 +20,7 @@ export const motion = {
     },
   },
   pack: { align: 110, lead: 95, rip: 161, finishRip: 45, open: 694, reset: 180, reduced: 180 },
-  flip: { delay: 115, duration: 590, cue: 235, settle: 40 },
+  flip: { delay: 115, duration: 590, cue: 490, settle: 40 },
   fade: { delay: 120, duration: 390, cue: 120, settle: 45 },
   card: { slide: 230, collect: 310, reset: 190, reduced: 70, readyReduced: 130 },
 } as const
@@ -80,31 +81,28 @@ export function exitTransform(offset: Offset | undefined, width: number, height:
 
 // Measure the radius at the point picked up. Close to the rings, keep a
 // minimum lever arm so a tiny movement cannot turn a whole sheet.
-export function sheetRadius(x: number, width: number, single: boolean, direction: number) {
-  const leaf = single ? width : width / 2
-  if (single && direction < 0) return leaf
-  const radius = single ? x : (x - leaf) * direction
+export function sheetRadius(x: number, width: number, direction: number) {
+  const leaf = width / 2
+  const radius = (x - leaf) * direction
   if (radius <= 0) return leaf / 2
   return Math.max(leaf / 4, Math.min(leaf, radius))
 }
 
-// On a narrow screen the previous sheet enters edge first from the left.
-export function sheetProgress(
-  distance: number,
-  radius: number,
-  single: boolean,
-  direction: number,
-) {
-  const travel = Math.min(single ? 1 : 2, Math.max(0, distance / radius))
-  if (single && direction < 0) return Math.asin(travel) / (Math.PI / 2)
-  return Math.acos(1 - travel) / (single ? Math.PI / 2 : Math.PI)
+export function sheetProgress(distance: number, radius: number) {
+  const travel = Math.min(2, Math.max(0, distance / radius))
+  return Math.acos(1 - travel) / Math.PI
 }
 
-export function sheetPose(progress: number, single: boolean, grip: number) {
-  const angle = progress * (single ? 90 : 180)
+export function sheetPose(progress: number, grip: number) {
+  const angle = progress * 180
   const lift = Math.sin((angle * Math.PI) / 180)
+  // Follow the moving edge, not its angle. A slight lift should barely
+  // shift the spine, and a cancelled drag must retrace exactly the same path.
+  const projected = (1 - Math.cos(progress * Math.PI)) / 2
   return {
+    framing: projected * projected * (3 - 2 * projected),
     angle: -angle + 'deg',
+    face: angle <= 90 ? 'right' : 'left',
     lift: String(grip * lift),
     shade: String(0.64 * lift ** 2),
     shadow: String(0.48 * Math.sin(progress * Math.PI)),

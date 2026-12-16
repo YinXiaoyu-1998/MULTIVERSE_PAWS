@@ -2,9 +2,20 @@ export { CardBinder, type CardBinderProps } from './CardBinder'
 export { PackOpener, type PackOpenerProps, type PackPrint } from './PackOpener'
 export { CardStack, type CardStackProps } from './CardStack'
 export { stackPose } from './stackPose'
-export { ActionButton, RoundButton, CardBack, CardFrame, CardReveal, Pulse, Stardust } from './Controls'
+export { CardBack, PawMark, Wordmark } from './CardBack'
+export { gameName, wordmark } from './wordmark'
+export { ActionButton, RoundButton, CardFrame, CardReveal, Pulse, Stardust } from './Controls'
 export { StatRadar } from './StatRadar'
 export { packGeometry, paintPack, type PrintSource } from './tear'
 export { shouldSwipe, shouldTear, SwipeTrail } from './gestures'
 export { motion, useReducedMotion, type MotionSound, type Offset, type Reveal } from './motion'
 export { fountains, ParticleFountain, paintFountain, type FountainStyle } from './fountain'
+export {
+  TraitFrame,
+  TraitGem,
+  type FrameRarity,
+  type Trait,
+  type FrameTraits,
+  type TraitFrameProps,
+} from './TraitFrame'
+export { cardGeometry } from './geometry'

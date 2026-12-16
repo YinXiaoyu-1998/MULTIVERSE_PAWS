@@ -3,21 +3,21 @@ import { Grid2X2, Grid3X3, Heart, LockKeyhole, X } from 'lucide-react'
 import {
   CardBinder,
   CardStack,
-  CardFrame,
+  Wordmark,
   CardBack,
   RoundButton,
   StatRadar,
+  TraitFrame,
+  cardGeometry,
   motion,
   useReducedMotion,
 } from './ui'
-import { cardback } from './art/print'
 import { kitten } from './art/cat'
 import { portrait, seriesArt } from './art/scenery'
 import { cards as library, packs, stats, type Card } from './game'
 import type { PackSound } from './sound'
 
 const portraits = new WeakMap<Card, HTMLCanvasElement>()
-let back: HTMLCanvasElement
 function Art({ card, series }: { card?: Card; series?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
@@ -28,7 +28,7 @@ function Art({ card, series }: { card?: Card; series?: number }) {
     } else if (card) {
       image = portraits.get(card) ?? portrait(card)
       portraits.set(card, image)
-    } else image = (back ??= cardback())
+    } else return
     target.width = image.width
     target.height = image.height
     target.getContext('2d')!.drawImage(image, 0, 0)
@@ -36,32 +36,32 @@ function Art({ card, series }: { card?: Card; series?: number }) {
   return <canvas ref={ref} aria-hidden />
 }
 
-const tones = { N: 'base', R: 'blue', SR: 'violet', SSR: 'gold' } as const
-const reveals = { N: 'fade', R: 'flip', SR: 'foil', SSR: 'foil' } as const
+const reveals = { N: 'flip', R: 'flip', SR: 'foil', SSR: 'foil' } as const
 
-function Face({ card }: { card: Card }) {
+function Face({ card, compact = false }: { card: Card; compact?: boolean }) {
   return (
-    <CardFrame className="face" tone={tones[card.rank]} foil={reveals[card.rank] === 'foil'}>
-      <div className="illustration">
-        <Art card={card} />
-        <small>NO. {card.serial}</small>
-      </div>
-      <div className="dossier">
-        <div className="identity">
-          <b>{card.rank}</b>
-          <strong>{card.name}</strong>
-          <span>{card.role}</span>
+    <TraitFrame rarity={card.rank} foil={!compact && reveals[card.rank] === 'foil'}>
+      <div className={compact ? 'face compact' : 'face'}>
+        <div className="illustration">
+          <Art card={card} />
+          {!compact && <small>NO. {card.serial}</small>}
         </div>
-        <p>{card.story}</p>
-        <StatRadar labels={stats} values={card.attributes} />
-        <div className="data">
-          <span>✦ {card.pack.name}</span>
-          <span>
-            综合值 <b>{card.power}</b>
-          </span>
+        <div className="dossier">
+          <div className="identity">
+            <strong>{card.name}</strong>
+            {!compact && <span>{card.role}</span>}
+          </div>
+          {!compact && <p>{card.story}</p>}
+          <div className="data">
+            <span>✦ {card.pack.name}</span>
+            <span>
+              {compact ? '✦' : '综合值'} <b>{card.power}</b>
+            </span>
+          </div>
+          {!compact && <StatRadar labels={stats} values={card.attributes} />}
         </div>
       </div>
-    </CardFrame>
+    </TraitFrame>
   )
 }
 
@@ -90,11 +90,7 @@ export function Deck({ cards, done, sound, reduced, ...likes }: Props) {
       getLabel={(card) => card.rank + ' ' + card.name}
       getReveal={(card) => reveals[card.rank]}
       renderFront={(card) => <Face card={card} />}
-      renderBack={() => (
-        <CardBack>
-          <Art />
-        </CardBack>
-      )}
+      renderBack={() => <CardBack />}
       renderAccessory={(card) => <Favorite {...likes} card={card} />}
       finishLabel="下一包"
       finishAriaLabel="返回卡包"
@@ -113,8 +109,7 @@ function Bookplate({ count }: { count: number }) {
   }, [])
   return (
     <div className="bookplate">
-      <small>STAR PAWS</small>
-      <strong>星爪卡社</strong>
+      <Wordmark />
       <span>
         已收集 {count} / {library.length} 张
       </span>
@@ -159,21 +154,7 @@ function PocketCard({
       aria-label={card.pack.name + ' ' + card.rank + ' ' + card.name + (liked ? ' 已收藏' : '')}
       onClick={(e) => open(e.currentTarget)}
     >
-      <CardFrame tone={tones[card.rank]}>
-        <div className="illustration">
-          <Art card={card} />
-        </div>
-        <div className="dossier">
-          <div className="identity">
-            <b>{card.rank}</b>
-            <strong>{card.name}</strong>
-          </div>
-          <div className="data">
-            <span>{card.pack.name}</span>
-            <b>✦ {card.power}</b>
-          </div>
-        </div>
-      </CardFrame>
+      <Face card={card} compact />
       {liked && <Heart fill="currentColor" />}
     </button>
   )
@@ -182,11 +163,10 @@ function PocketCard({
 type AlbumProps = Likes & {
   owned: number[]
   close: () => void
-  set: number
   sound: PackSound
 }
 
-export function Album({ owned, close, set, sound, ...likes }: AlbumProps) {
+export function Album({ owned, close, sound, ...likes }: AlbumProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const study = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
@@ -194,11 +174,10 @@ export function Album({ owned, close, set, sound, ...likes }: AlbumProps) {
   const [detail, show] = useState<Card | null>(null)
   const [onlyLiked, toggle] = useState(false)
   const [columns, resize] = useState<2 | 3>(3)
-  const [page, go] = useState(() => {
-    const found = library.filter((c) => owned.includes(c.id))
-    return found.some((c) => c.set === set) ? set : (found[0]?.set ?? 0)
-  })
-  const [savedPage, remember] = useState(0)
+  // Keep the back board independent of changing page counts (filters and density).
+  type Position = number | 'inside' | 'back'
+  const [page, go] = useState<Position>(-1)
+  const [savedPage, remember] = useState<Position>(-1)
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
@@ -265,8 +244,10 @@ export function Album({ owned, close, set, sound, ...likes }: AlbumProps) {
   function changeColumns(size: 2 | 3) {
     if (columns === size) return
     const scale = columns === 3 ? 2 : 0.5
-    go(Math.floor(page * (onlyLiked ? capacity / size ** 2 : scale)))
-    remember(Math.floor(savedPage * scale))
+    const remap = (position: Position, factor: number) =>
+      typeof position !== 'number' || position === -1 ? position : Math.floor(position * factor)
+    go(remap(page, onlyLiked ? capacity / size ** 2 : scale))
+    remember(remap(savedPage, scale))
     resize(size)
   }
   return (
@@ -322,8 +303,14 @@ export function Album({ owned, close, set, sound, ...likes }: AlbumProps) {
           <CardBinder
             key={onlyLiked ? 'favorites' : 'album'}
             pages={pages}
-            page={Math.min(page, pages.length - 1)}
-            onPageChange={go}
+            page={
+              typeof page === 'number'
+                ? Math.min(page, pages.length - 1)
+                : pages.length + Number(page === 'back')
+            }
+            onPageChange={(target) =>
+              go(target > pages.length ? 'back' : target === pages.length ? 'inside' : target)
+            }
             columns={columns}
             cover={<Bookplate count={owned.length} />}
             sound={sound}
@@ -343,7 +330,7 @@ export function Album({ owned, close, set, sound, ...likes }: AlbumProps) {
             if (e.target === e.currentTarget) returnToAlbum()
           }}
         >
-          <div className="study" ref={study}>
+          <div className="study" ref={study} style={{ aspectRatio: cardGeometry.ratio }}>
             <RoundButton className="close" aria-label="返回卡册" onClick={returnToAlbum}>
               <X />
             </RoundButton>
