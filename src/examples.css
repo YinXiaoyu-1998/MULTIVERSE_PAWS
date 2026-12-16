@@ -208,7 +208,8 @@ input {
     height: 35px;
   }
   nav {
-    grid-template-columns: repeat(8, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     grid-column: 1/-1;
   }
   nav button {
@@ -430,64 +431,7 @@ input {
 .brand-study .sp-wordmark {
   width: 94%;
 }
-.portrait-demo {
-  display: grid;
-  justify-items: center;
-  gap: 3dvh;
-  width: 100%;
-  height: 100%;
-  overflow-y: auto;
-  align-content: safe center;
-  padding: 22px;
-}
-.portrait-pair {
-  display: grid;
-  width: min(100%, 124dvh, 900px);
-  gap: clamp(18px, 3vw, 42px);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.portrait-pair figure {
-  margin: 0;
-}
-.portrait-pair canvas {
-  width: 100%;
-  display: block;
-  image-rendering: pixelated;
-}
-.portrait-pair figcaption {
-  margin-top: 18px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #514c72;
-}
-.portrait-pair strong {
-  font-size: clamp(16px, 2vw, 22px);
-  color: var(--sp-ink);
-  margin-right: 12px;
-}
-.portrait-pair p {
-  margin-top: 5px;
-}
-@media (max-width: 600px) and (orientation: portrait) {
-  .portrait-pair {
-    grid-template-columns: 100%;
-    max-width: 358px;
-  }
-  .portrait-demo .variants {
-    grid-row: 1;
-  }
-}
 @media (orientation: landscape) and (max-height: 530px) {
-  .portrait-pair {
-    width: min(100%, 108dvh);
-  }
-  .portrait-pair figcaption {
-    font-size: 11px;
-    margin-top: 6px;
-  }
-  .portrait-pair p {
-    display: none;
-  }
   nav button {
     padding-block: 4px;
   }
