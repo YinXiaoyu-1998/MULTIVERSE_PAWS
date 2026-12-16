@@ -25,9 +25,16 @@
 
 使用 [本地 UI 手测技能](./.agents/skills/local-ui-test/SKILL.md) 或在另一个终端执行 `node .agents/skills/local-ui-test/scripts/check.mjs 5173 '#binder'`，核对电脑和手机入口。端口按本次输出填写，切换 Wi-Fi 后重新获取地址。
 
+## 角色美术
+
+[角色美术规范](./ART_DIRECTION.md)说明像素画风、卡面取景、动作和验收。角色本身有可播放的动作才可送验。
+
+- [角色参考图库](./.agents/skills/character-reference-collector/SKILL.md) · `$character-reference-collector 为《西游记》主要角色收集参考图`。归档脚本需要 Python 3.10+ 和 Pillow。运行 `python3 tests/reference_archive_test.py` 验证离线归档。本地 `art-library/作品/角色/` 不进 Git 或前端包。
+- [猫狗像素立绘与动效](./.agents/skills/paws-character-artist/SKILL.md) · `$paws-character-artist 用我提供的原创角色素材设计动态卡面，先在组件库预览`。支持指定多个目录，区分网页参考与实际改编素材。
+
 ## 动效组件库
 
-运行开发服务器后打开 `/ui.html`，或直接打开 `dist/Components.html`。可单独重播卡堆、撕包、揭牌和控件示例，不读写游戏存档。在「撕包」中点「半开预览」可切换六种粒子样式。点按「卡背」可以预览翻面和独立标志，「立绘」可对比原画与装框效果。
+运行开发服务器后打开 `/ui.html`，或直接打开 `dist/Components.html`。可单独重播卡堆、撕包、揭牌和控件示例，不读写游戏存档。在「撕包」中点「半开预览」可切换六种粒子样式。点按「卡背」可以预览翻面和独立标志。
 
 - [设计与复用指南](./DESIGN.md) 包含最小接入示例、交互参数、素材规格和验收步骤。
 - [组件导出](./src/ui/index.ts) 与 [共享样式](./src/ui/styles.css) 供两个入口共用。替换游戏素材时修改 `src/art/` 与 `src/Pack.tsx`、`src/Deck.tsx` 的接入逻辑。

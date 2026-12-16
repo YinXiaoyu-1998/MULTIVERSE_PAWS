@@ -31,7 +31,10 @@ export default defineConfig(({ mode }) => ({
     host: '0.0.0.0',
     fs: {
       // Keep Vite's default exclusions and protect local project instructions.
-      deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'AGENTS.md', '**/.agents/**', '**/.codex/**'],
+      deny: [
+        '.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'AGENTS.md',
+        '**/.agents/**', '**/.codex/**', '**/art-library/**',
+      ],
     },
   },
   preview: { host: '0.0.0.0' },

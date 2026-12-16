@@ -1034,36 +1034,26 @@ test('the gold burst only appears on a committed opening with motion enabled', (
   }
 })
 
-test('both static portrait studies can be inspected without a frame and follow the frame selection', () => {
+test('unrecognized example links open the stack and every navigation entry renders', () => {
+  const hash = window.location.hash
+  window.location.hash = '#unknown'
   const ui = render(<Gallery />)
-  const press = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
-  const gems = (name: string) => {
-    const figure = ui.getByRole('img', { name }).closest('figure')!
-    return Array.from(figure.querySelectorAll('[data-trait]'), (gem) => gem.getAttribute('data-trait'))
+  try {
+    const nav = ui.getByRole('navigation', { name: '选择组件' })
+    assert.equal(nav.querySelector('[aria-pressed="true"]')?.textContent, '卡堆')
+    const hashes = new Set<string>()
+    for (const button of nav.querySelectorAll('button')) {
+      fireEvent.click(button)
+      assert.equal(button.getAttribute('aria-pressed'), 'true')
+      assert.ok(ui.getByRole('main').firstElementChild)
+      assert.ok(window.location.hash && window.location.hash !== '#unknown')
+      assert.ok(!hashes.has(window.location.hash))
+      hashes.add(window.location.hash)
+    }
+  } finally {
+    ui.unmount()
+    window.location.hash = hash
   }
-  press('立绘')
-  assert.deepEqual(gems('宫本武藏'), ['长剑'])
-  assert.deepEqual(gems('乔治·华盛顿'), ['权杖', '长剑'])
-  press('卡框')
-  press('星币')
-  press('UR')
-  press('立绘')
-  assert.equal(ui.getAllByRole('img', { name: 'UR，圣杯、星币' }).length, 2)
-  press('原画')
-  assert.equal(ui.container.querySelectorAll('.sp-trait-frame').length, 0)
-  for (const name of ['宫本武藏', '乔治·华盛顿']) {
-    const art = ui.getByRole('img', { name }) as HTMLCanvasElement
-    assert.equal(art.width / art.height, cardGeometry.ratio)
-  }
-  press('卡框')
-  press('无特质')
-  press('立绘')
-  assert.equal(ui.getAllByRole('img', { name: 'UR，无特质' }).length, 2)
-  press('卡框')
-  press('重新演示')
-  press('立绘')
-  assert.deepEqual(gems('宫本武藏'), ['长剑'])
-  assert.deepEqual(gems('乔治·华盛顿'), ['权杖', '长剑'])
 })
 
 test('the last sleeve turns over a fixed lining before the board can close', () => {

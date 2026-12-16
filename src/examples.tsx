@@ -10,7 +10,6 @@ import {
   Component,
   Gem,
   Orbit,
-  PawPrint,
 } from 'lucide-react'
 import {
   ActionButton,
@@ -36,7 +35,6 @@ import {
   type FrameTraits,
   type Trait,
 } from './ui'
-import { PortraitGallery } from './PortraitGallery'
 
 const sections = [
   {
@@ -62,11 +60,6 @@ const sections = [
     info: '选择稀有度，点按花色镶嵌或取下宝石。最多两颗。选择会同步到卡堆、揭牌和卡册。',
   },
   { name: '卡背', icon: Orbit, info: '所有稀有度共用这张卡背。点按翻牌，或单独查看爪印标志。' },
-  {
-    name: '立绘',
-    icon: PawPrint,
-    info: '对比原画与装框效果。在「卡框」调整稀有度和宝石，查看不同组合。',
-  },
 ]
 const samples = [
   { id: '01', rarity: 'SSR', traits: ['圣杯'], mode: 'flip' },
@@ -397,7 +390,7 @@ function FrameDemo({
   )
 }
 
-const links = ['#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#back', '#portraits']
+const links = ['#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#back']
 export function Gallery() {
   const [page, setPage] = useState(() => Math.max(0, links.indexOf(window.location.hash)))
   const [choice, setChoice] = useState<FrameChoice>()
@@ -482,7 +475,6 @@ export function Gallery() {
         {page === 4 && <ControlDemo reduced={reduced} />}
         {page === 5 && <FrameDemo choice={choice} onChange={setChoice} />}
         {page === 6 && <BackDemo choice={choice} reduced={reduced} />}
-        {page === 7 && <PortraitGallery choice={choice} />}
       </main>
     </div>
   )

@@ -1,0 +1,4 @@
+interface:
+  display_name: "角色参考图库"
+  short_description: "按角色名或作品搜集精选图片，按中文名归档并生成来源索引和缩略图"
+  default_prompt: "用 $character-reference-collector 为《西游记》的主要角色整理参考图库。"
