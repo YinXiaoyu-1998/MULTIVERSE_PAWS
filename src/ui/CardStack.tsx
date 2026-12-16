@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { ActionButton, CardReveal, Stardust } from './Controls'
 import { commitsWhileDragging, SwipeTrail } from './gestures'
+import { cardGeometry } from './geometry'
 import { stackPose } from './stackPose'
 import {
   dragTransform,
@@ -82,7 +83,7 @@ function Sequence<T>({
     const timing = revealTiming(kind)
     const cue = window.setTimeout(
       () => sound?.play(kind === 'foil' ? 'rare' : 'flip'),
-      reduced ? 0 : timing.cue,
+      reduced ? motion.card.readyReduced : timing.cue,
     )
     const unlock = window.setTimeout(
       () => setPhase('ready'),
@@ -218,9 +219,9 @@ function Sequence<T>({
     >
       <div className="sp-counter" aria-live="polite">
         {index + 1} / {items.length}
-        <span className="sp-sr-only">{getLabel(item)}</span>
+        <span className="sp-sr-only">{ready && getLabel(item)}</span>
       </div>
-      <div className="sp-stack">
+      <div className="sp-stack" style={{ aspectRatio: cardGeometry.ratio }}>
         {items
           .slice(index + 1, index + 1 + depth)
           .reverse()
@@ -265,7 +266,7 @@ function Sequence<T>({
             if (e.detail === 0) advance()
           }}
         >
-          <CardReveal kind={kind} back={renderBack(item)} reduced={reduced}>
+          <CardReveal kind={kind} back={renderBack(item)} reduced={reduced} announcing={ready}>
             {renderFront(item)}
           </CardReveal>
         </button>

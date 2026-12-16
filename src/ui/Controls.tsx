@@ -53,25 +53,18 @@ export function CardFrame({
   )
 }
 
-export function CardBack({ children }: { children: ReactNode }) {
-  return (
-    <div className="sp-back sp-foil" aria-hidden>
-      {children}
-      <i />
-    </div>
-  )
-}
-
 export function CardReveal({
   children,
   back,
   kind = 'flip',
   reduced = false,
+  announcing = true,
 }: {
   children: ReactNode
   back: ReactNode
   kind?: Reveal
   reduced?: boolean
+  announcing?: boolean
 }) {
   return (
     <>
@@ -83,7 +76,9 @@ export function CardReveal({
         <div className="sp-reverse" aria-hidden>
           {back}
         </div>
-        <div className="sp-front">{children}</div>
+        <div className="sp-front" aria-hidden={!announcing}>
+          {children}
+        </div>
       </div>
       {kind !== 'fade' && !reduced && <Pulse gold={kind === 'foil'} />}
     </>

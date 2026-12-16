@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
 import { ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react'
 import { paintPack, clamp, packGeometry, type PrintSource } from './tear'
 import { ParticleFountain, paintFountain, type FountainStyle } from './fountain'
@@ -8,6 +15,10 @@ import { useReducedMotion, motion, type MotionOptions } from './motion'
 
 const { width: W, height: H, seam } = packGeometry
 const timing = motion.pack
+const packVars = {
+  '--sp-pack-ratio': W + ' / ' + H,
+  '--sp-seal-height': (seam / H) * 100 + '%',
+} as CSSProperties
 
 export type PackPrint = {
   id: string | number
@@ -24,6 +35,7 @@ export type PackOpenerProps = MotionOptions & {
   onOpen: (print: PackPrint) => void
   onStart?: () => void
   hint?: string
+  goldBurst?: boolean
   /** Display a cut at this fraction without committing an opening. */
   previewProgress?: number
 }
@@ -112,6 +124,7 @@ function Opening({
   onStart,
   reduced: force,
   shortcuts = false,
+  goldBurst = false,
   hint = '点按顶部封条或向右撕开',
   previewProgress,
 }: PackOpenerProps & { print: PackPrint }) {
@@ -271,6 +284,7 @@ function Opening({
     <section
       className={'sp-pack-stage sp-' + (preview ? 'preview' : phase)}
       data-reduced={reduced}
+      style={packVars}
       aria-label="开启卡包"
     >
       <div className="sp-display">
@@ -285,6 +299,9 @@ function Opening({
           </RoundButton>
         )}
         <div className="sp-ground" />
+        {active && goldBurst && !reduced && (
+          <div className="sp-gold-burst" aria-hidden style={{ animationDuration: timing.open + 'ms' }} />
+        )}
         <div className="sp-pack">
           <canvas className="sp-pack-back" ref={reverse} width={W} height={H} aria-hidden />
           <div className="sp-float" ref={floating}>
@@ -350,7 +367,10 @@ function Opening({
         </nav>
       )}
       {active && !reduced && (
-        <div className="sp-flash" style={{ animationDuration: timing.open + timing.lead + 'ms' }} />
+        <div
+          className={goldBurst ? 'sp-flash sp-gold-flash' : 'sp-flash'}
+          style={{ animationDuration: timing.open + timing.lead + 'ms' }}
+        />
       )}
     </section>
   )

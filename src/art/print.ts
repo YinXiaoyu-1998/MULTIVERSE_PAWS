@@ -3,46 +3,41 @@ import { kitten } from './cat'
 import { pixels, gradient, random, surface, type Context } from './pixel'
 import { galaxy, planet } from './scenery'
 
-import { packGeometry } from '../ui'
-const { width: W, height: H } = packGeometry
+import { packGeometry, wordmark } from '../ui'
+const { width: W, height: H, seam } = packGeometry
 const crimp = 34
+// Keep the printed composition inside the two seal bands. The wrapper height
+// comes from the shared card ratio, so the cat stays square while the title
+// and footer sit above the bottom seal.
+const innerTop = seam
+const innerBottom = H - seam
+const innerHeight = innerBottom - innerTop
+const wordmarkY = innerTop + Math.round(innerHeight * 0.11)
+const catSize = Math.min(200, Math.round(innerHeight * 0.61))
+const catY = innerTop + Math.round(innerHeight * 0.19)
+const titleY = innerBottom - 29
+const starY = titleY - 14
+const ruleY = innerBottom - 13
+const footY = innerBottom - 8
 
-const letters: Record<string, string[]> = {
-  S: ['01111', '11000', '11000', '01110', '00011', '00011', '11110'],
-  T: ['111111', '111111', '001100', '001100', '001100', '001100', '001100'],
-  A: ['01110', '11011', '11011', '11111', '11011', '11011', '11011'],
-  R: ['11110', '11011', '11011', '11110', '11110', '11011', '11011'],
-  P: ['11110', '11011', '11011', '11110', '11000', '11000', '11000'],
-  W: ['1100011', '1100011', '1100011', '1101011', '1101011', '1111111', '0110110'],
-}
-function wordmark(ctx: Context) {
-  const cells: number[][] = []
-  let width = 0
-  for (const ch of 'STAR PAWS') {
-    if (ch === ' ') {
-      width += 2
-      continue
-    }
-    letters[ch].forEach((row, y) =>
-      [...row].forEach((c, x) => {
-        if (c === '1') cells.push([width + x, y])
-      }),
-    )
-    width += letters[ch][0].length + 1
-  }
+function brand(ctx: Context, y: number) {
+  const { width, loops } = wordmark.full
   ctx.save()
-  ctx.translate(W / 2, 94)
-  ctx.transform(4.65, -0.21, -0.46, 5.45, 0, 0)
-  ctx.translate(-(width - 1) / 2, -3.5)
-  const layer = (color: string | CanvasGradient, pad: number, dy: number) => {
-    ctx.fillStyle = color
-    for (const [x, y] of cells) ctx.fillRect(x - pad, y - pad + dy, 1 + pad * 2, 1 + pad * 2)
+  ctx.translate(W / 2, y)
+  ctx.transform((W - 40) / width, -0.059, -0.3, 3.25, 0, 0)
+  ctx.translate(-width / 2, -5)
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  for (const loop of loops) {
+    ctx.moveTo(loop[0], loop[1])
+    for (let i = 2; i < loop.length; i += 2) ctx.lineTo(loop[i], loop[i + 1])
+    ctx.closePath()
   }
-  layer('#a195ff', 0.99, 1.07)
-  layer('#1f1254', 0.87, 0.9)
-  layer('#1f1254', 0.87, 0)
-  layer('#b44232', 0.13, 0.65)
-  layer(gradient(ctx, 0, 7, '#fffef1', '#fffa83', '#ffbb21'), 0.06, 0)
+  ctx.lineWidth = 2.2
+  ctx.strokeStyle = '#1b113d'
+  ctx.stroke()
+  ctx.fillStyle = gradient(ctx, 0, 10, '#ffffee', '#fff18d', '#ffb531')
+  ctx.fill('evenodd')
   ctx.restore()
 }
 
@@ -181,28 +176,28 @@ export function wrapper(set: number) {
   ctx.closePath()
   ctx.clip()
   ctx.drawImage(printedScene(set), 0, crimp, W, H - crimp * 2)
-  ctx.drawImage(kitten(set), 45, 116, 230, 230)
-  wordmark(ctx)
+  ctx.drawImage(kitten(set), (W - catSize) / 2, catY, catSize, catSize)
+  brand(ctx, wordmarkY)
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
-  ctx.font = '1000 36px "PingFang SC","Microsoft YaHei",sans-serif'
+  ctx.font = '1000 29px "PingFang SC","Microsoft YaHei",sans-serif'
   ctx.letterSpacing = '4px'
   ctx.strokeStyle = '#170b54'
-  ctx.lineWidth = 7
-  ctx.strokeText(packs[set].name, 162, 381)
+  ctx.lineWidth = 6
+  ctx.strokeText(packs[set].name, 162, titleY + 2)
   ctx.fillStyle = '#fffbea'
   ctx.lineWidth = 1
   ctx.strokeStyle = '#fffbea'
-  ctx.strokeText(packs[set].name, 162, 379)
-  ctx.fillText(packs[set].name, 162, 379)
+  ctx.strokeText(packs[set].name, 162, titleY)
+  ctx.fillText(packs[set].name, 162, titleY)
   const { star, box } = pixels(ctx)
-  for (const x of [58, 262]) star('#ffdc59', x, 366, 9)
-  box('#ffec95', 68, 402, 41, 1)
-  box('#ffec95', 211, 402, 41, 1)
+  for (const x of [58, 262]) star('#ffdc59', x, starY, 8)
+  box('#ffec95', 68, ruleY, 41, 1)
+  box('#ffec95', 211, ruleY, 41, 1)
   ctx.letterSpacing = '2px'
-  ctx.font = 'bold 15px system-ui,sans-serif'
+  ctx.font = 'bold 13px system-ui,sans-serif'
   ctx.fillStyle = '#fff'
-  ctx.fillText('5 张卡牌', 161, 408)
+  ctx.fillText('5 张卡牌', 161, footY)
   foil(ctx, set)
   cached.set(set, ctx.canvas)
   return ctx.canvas
@@ -221,39 +216,15 @@ export function wrapperBack(set: number) {
   fold.addColorStop(1, '#ffffff00')
   ctx.fillStyle = fold
   ctx.fillRect(117, crimp, 49, H - 2 * crimp)
-  wordmark(ctx)
+  brand(ctx, wordmarkY)
+  const panelTop = innerTop + Math.round(innerHeight * 0.46)
   ctx.fillStyle = '#fffeffdb'
-  ctx.fillRect(40, 256, 240, 132)
+  ctx.fillRect(40, panelTop, 240, 132)
   ctx.fillStyle = dark
   ctx.font = 'bold 15px monospace'
-  ctx.fillText(packs[set].english, 54, 285)
+  ctx.fillText(packs[set].english, 54, panelTop + 29)
   const rand = random(set)
-  for (let i = 54; i < 262; i += 4) ctx.fillRect(i, 306, rand() > 0.6 ? 3 : 1, 60)
+  for (let i = 54; i < 262; i += 4) ctx.fillRect(i, panelTop + 50, rand() > 0.6 ? 3 : 1, 60)
   foil(ctx, set)
-  return ctx.canvas
-}
-
-export function cardback() {
-  const ctx = surface(152, 248)
-  const { star, box, oval } = pixels(ctx)
-  const rand = random(87)
-  box(gradient(ctx, 0, 245, '#231457', '#483691', '#151353', '#292571'), 0, 0, 152, 248)
-  for (let i = 0; i < 320; i++) {
-    const x = rand() * 152,
-      y = rand() * 248
-    ctx.globalAlpha = 0.2 + rand() * 0.78
-    if (i % 32 === 0) star('#fffcf2', x, y, 2)
-    else box('#cff5ff', x, y)
-  }
-  ctx.globalAlpha = 1
-  oval('#8e85eb', 76, 124, 51)
-  oval('#241863', 76, 124, 50)
-  oval('#ffce85', 76, 124, 45)
-  oval('#27206a', 76, 124, 44)
-  planet(ctx, 76, 124, 24, ['#17154a', '#5559c9', '#7e94fb', '#a6eaff'])
-  star('#ffec97', 101, 95, 7)
-  star('#fff', 55, 153, 4)
-  star('#fff', 41, 56, 4)
-  star('#fff', 119, 185, 4)
   return ctx.canvas
 }

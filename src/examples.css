@@ -12,16 +12,17 @@ body {
 }
 .gallery {
   display: grid;
-  grid-template-columns: clamp(225px, 22vw, 300px) 1fr;
+  grid-template-columns: clamp(225px, 22vw, 300px) minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
 }
 aside {
   z-index: 1;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 36px 22px 30px;
-  gap: 30px;
+  gap: clamp(14px, 2.8dvh, 30px);
   background: #fcfbff;
   border-right: 1px solid #e1dff4;
 }
@@ -30,7 +31,6 @@ nav button,
 .settings,
 label,
 .variants,
-.print-sample div,
 .instrument-title {
   display: flex;
   align-items: center;
@@ -58,7 +58,7 @@ nav button {
   border: none;
   border-radius: 14px;
   gap: 14px;
-  padding: 14px 18px;
+  padding: clamp(8px, 1.45dvh, 14px) 18px;
 }
 nav button svg {
   width: 20px;
@@ -109,36 +109,29 @@ input {
 .stage .sp-flash {
   position: absolute;
 }
-.print-sample,
-.sample-back {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.print-sample {
-  border-radius: 2.3cqw;
-  padding: 6cqw;
-}
-.print-sample div,
-.instrument-title {
-  justify-content: space-between;
-}
-.print-sample span {
-  font: 700 4cqw monospace;
-  letter-spacing: 0.1em;
-}
-.print-sample strong {
-  font-size: 8cqw;
-  letter-spacing: 0.1em;
-}
-.sample-back {
+.sample-number {
   display: grid;
   place-items: center;
-  place-content: center;
-  background: repeating-radial-gradient(circle, #252060 0 3cqw, #42317d 3.4cqw 3.8cqw);
-  color: #ffe591;
-  font-size: 30cqw;
+  height: 100%;
+  background: white;
+  color: #242339;
+  font: 650 25cqw/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.binder-demo .sample-number {
+  font-size: 18cqw;
+  padding-inline: 8cqw;
+}
+/* Keep the number next to the spine visible when only a sliver of the facing page fits. */
+[data-single='true'] .sp-left .sp-pocket:nth-child(even) .sample-number {
+  justify-items: end;
+}
+[data-single='true'] .sp-right .sp-pocket:nth-child(odd) .sample-number {
+  justify-items: start;
+}
+.instrument-title {
+  width: 100%;
+  justify-content: space-between;
 }
 .specimen {
   display: grid;
@@ -149,8 +142,7 @@ input {
   position: relative;
   container-type: inline-size;
   perspective: 1150px;
-  width: var(--sp-card-width, min(77vw, 40dvh, 396px));
-  aspect-ratio: 152/266;
+  width: var(--sp-card-width, min(62vw, 52dvh, 448px));
 }
 .variants {
   gap: 12px;
@@ -216,7 +208,7 @@ input {
     height: 35px;
   }
   nav {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     grid-column: 1/-1;
   }
   nav button {
@@ -226,7 +218,7 @@ input {
     font-size: 14px;
   }
   nav button svg {
-    width: 16px;
+    display: none;
   }
   aside p {
     grid-column: 1/-1;
@@ -237,7 +229,7 @@ input {
     display: none;
   }
   .stage {
-    --sp-card-width: min(74vw, calc((100dvh - 315px) / 1.9));
+    --sp-card-width: min(76vw, calc((100dvh - 315px) / 1.25));
     --sp-pack-width: min(62vw, 36dvh);
   }
 }
@@ -273,14 +265,14 @@ input {
     height: 32px;
   }
   .stage {
-    --sp-card-width: min(42dvh, 25vw);
+    --sp-card-width: min(59dvh, 25vw);
   }
   .instrument {
     width: 280px;
   }
 }
 .tear-demo {
-  --sp-pack-width: min(58vw, 34dvh, 338px);
+  --sp-pack-width: min(69vw, 42dvh, 400px);
 }
 .tear-demo select {
   padding: 0 31px 0 16px;
@@ -299,14 +291,6 @@ input {
   width: 95%;
   height: 96%;
 }
-.sample-label {
-  font-size: 5cqw;
-  background: #fff7df;
-  border-radius: 1cqw;
-  padding: 4cqw 12cqw;
-  transform: rotate(-2deg);
-  box-shadow: var(--sp-card-shadow);
-}
 @media (max-width: 360px), (max-height: 380px) {
   nav button svg {
     display: none;
@@ -321,5 +305,204 @@ input {
   }
   aside {
     gap: 6px;
+  }
+}
+
+.frame-demo {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: clamp(18px, 3dvh, 32px);
+  width: 100%;
+  padding: 12px;
+}
+.frame-demo .sp-artwork {
+  background:
+    radial-gradient(ellipse at 50% 45%, #474375, transparent 68%),
+    linear-gradient(160deg, #171736, #28274f 75%, #131433);
+  box-shadow: inset 0 0 20px #0f102ab3;
+}
+.frame-hero {
+  width: min(100%, 55dvh, 468px);
+}
+.frame-hero .sp-trait-frame {
+  --sp-card-shadow: 0 14px 14px #1d13453d;
+}
+.frame-options {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 530px);
+}
+.frame-ranks,
+.frame-traits {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 12px);
+}
+.frame-ranks button {
+  flex-direction: column;
+  padding: 8px;
+  gap: 6px;
+  border-radius: 12px;
+  font:
+    800 14px system-ui,
+    sans-serif;
+  color: #514c72;
+}
+.frame-ranks .sp-trait-frame {
+  width: min(100%, 8dvh, 70px);
+}
+.frame-ranks button:hover {
+  background: #ffffff7a;
+}
+.frame-ranks [aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 0 0 2px #644bcb;
+  color: #4f39b4;
+}
+.frame-traits button {
+  padding: 0;
+  gap: 5px;
+  white-space: nowrap;
+}
+.frame-traits .sp-gem {
+  width: 23px;
+  height: 23px;
+}
+.frame-traits button:disabled {
+  opacity: 0.52;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .frame-hero {
+    width: min(94%, calc((100dvh - 360px) * 0.88), 440px);
+  }
+}
+@media (max-height: 630px) and (orientation: landscape) {
+  .frame-demo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 14px;
+  }
+  .frame-hero {
+    width: min(100%, 79dvh);
+  }
+  .frame-ranks .sp-trait-frame {
+    width: min(100%, 12dvh);
+  }
+}
+@media (max-width: 650px), (max-height: 630px) and (orientation: landscape) {
+  .frame-options {
+    gap: 12px;
+  }
+  .frame-ranks button {
+    padding: 6px;
+  }
+  .frame-traits button {
+    gap: 1px;
+    font-size: 13px;
+  }
+  .frame-traits .sp-gem {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 350px), (max-width: 735px) and (orientation: landscape) {
+  .frame-traits button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+}
+
+.back-demo {
+  --sp-card-shadow: 0 16px 14px #24155244;
+}
+.back-demo .single {
+  width: min(76vw, 66dvh, 480px);
+}
+.brand-study {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  filter: drop-shadow(0 10px 9px #24155236);
+}
+.brand-study .sp-paw-mark {
+  width: 72%;
+}
+.brand-study .sp-wordmark {
+  width: 94%;
+}
+.portrait-demo {
+  display: grid;
+  justify-items: center;
+  gap: 3dvh;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  align-content: safe center;
+  padding: 22px;
+}
+.portrait-pair {
+  display: grid;
+  width: min(100%, 124dvh, 900px);
+  gap: clamp(18px, 3vw, 42px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.portrait-pair figure {
+  margin: 0;
+}
+.portrait-pair canvas {
+  width: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.portrait-pair figcaption {
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #514c72;
+}
+.portrait-pair strong {
+  font-size: clamp(16px, 2vw, 22px);
+  color: var(--sp-ink);
+  margin-right: 12px;
+}
+.portrait-pair p {
+  margin-top: 5px;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .portrait-pair {
+    grid-template-columns: 100%;
+    max-width: 358px;
+  }
+  .portrait-demo .variants {
+    grid-row: 1;
+  }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .portrait-pair {
+    width: min(100%, 108dvh);
+  }
+  .portrait-pair figcaption {
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  .portrait-pair p {
+    display: none;
+  }
+  nav button {
+    padding-block: 4px;
+  }
+  .back-demo .single {
+    width: min(59vw, 62dvh);
+  }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  nav {
+    gap: 1px;
+  }
+  nav button {
+    font-size: clamp(12px, 3.5vw, 14px);
+  }
+  .back-demo .single {
+    width: min(80vw, calc((100dvh - 265px) * .85));
   }
 }

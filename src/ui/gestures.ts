@@ -126,8 +126,7 @@ export class SwipeTrail {
 }
 
 // Past vertical, gravity completes the turn without waiting for pointerup.
-// The single-page view only shows a quarter turn. When pulling a page back
-// in, half its visible width is decisive even before half its angular travel.
+// A narrow viewport also commits after half a visible leaf of travel.
 export function pageFalls(progress: number, distance: number, width: number, single: boolean) {
   return progress > 0.5 || (single && distance >= width / 2)
 }

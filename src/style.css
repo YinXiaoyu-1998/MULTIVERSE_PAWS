@@ -111,9 +111,8 @@ header {
   gap: 11px;
   filter: drop-shadow(0 2px #fff9);
 }
-.brand svg {
-  width: 46px;
-}
+.brand .sp-paw-mark { width: 56px; }
+.brand .sp-wordmark { width: 130px; }
 h1 {
   font-weight: 1000;
   font-size: 26px;
@@ -147,9 +146,8 @@ h1 {
   .brand {
     gap: 7px;
   }
-  .brand svg {
-    width: 9.5vw;
-  }
+  .brand .sp-paw-mark { width: 11vw; }
+  .brand .sp-wordmark { width: 26vw; }
   .tools {
     gap: 8px;
   }
@@ -183,7 +181,7 @@ h1 {
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .brand h1,
+  .brand .sp-wordmark,
   .book span {
     display: none;
   }

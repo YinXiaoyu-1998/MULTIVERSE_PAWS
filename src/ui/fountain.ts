@@ -1,4 +1,4 @@
-// Distances are in the wrapper's 320 × 464 design units. The emitter is y=0.
+// Distances are in the wrapper's design units from packGeometry. The emitter is y=0.
 // Each tear owns its own clock and particles. A stationary pointer only fixes
 // the width of the emitter, never the age of the particles.
 export type FountainStyle = {
@@ -8,6 +8,7 @@ export type FountainStyle = {
 }
 
 export const fountains = {
+  gold: { shape: 'star', colors: ['#ffbd35', '#ffe976', '#fff8ce', '#fff'], glow: '#ff9e36' },
   stars: { shape: 'star', colors: ['#fcae13', '#6556ff', '#fff6b0', '#fff'], glow: '#6b7cff' },
   petals: { shape: 'petal', colors: ['#ff4f91', '#ff91ba', '#ffcee1', '#fff6f3'], glow: '#ff79ad' },
   bubbles: { shape: 'bubble', colors: ['#198ecf', '#26cabc', '#718eff'], glow: '#4cd8fe' },

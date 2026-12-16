@@ -12,7 +12,6 @@
 .study {
   position: relative;
   width: var(--sp-card);
-  aspect-ratio: 152/266;
   transition: margin 0.3s;
   container-type: inline-size;
 }
@@ -22,32 +21,41 @@
   height: 100%;
   image-rendering: pixelated;
 }
+.illustration canvas {
+  display: block;
+  object-fit: cover;
+  object-position: center 9%;
+}
 .face {
   display: grid;
-  grid-template-rows: 39% 1fr;
-  gap: 1.1cqw;
-}
-.illustration,
-.dossier {
-  position: relative;
-  border-radius: 2.25cqw;
-  border: 0.55cqw solid var(--sp-accent);
-  overflow: hidden;
-  background: var(--sp-paper);
+  grid-template-rows: 45% minmax(0, 1fr);
+  height: 100%;
+  background: var(--sp-paper, #fffdf6);
+  --sp-paper: #fffdf6;
+  --sp-accent: var(--sp-enamel);
   text-align: left;
+}
+.illustration {
+  position: relative;
+  overflow: hidden;
+  background: #1d1a44;
 }
 .illustration small {
   position: absolute;
   bottom: 2cqw;
-  left: 2.5cqw;
+  left: 7cqw;
   font: 700 3.35cqw monospace;
   letter-spacing: 0.25cqw;
   color: white;
   text-shadow: 1px 1px #13073d;
 }
 .dossier {
+  position: relative;
+  min-height: 0;
   background: linear-gradient(#fffef9, #f3f2ff), var(--sp-paper);
-  padding: 3cqw 4cqw;
+  padding: 2cqw 7cqw 6cqw;
+  border-top: 0.55cqw solid var(--sp-enamel);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -57,54 +65,46 @@
   align-items: center;
   gap: 2.4cqw;
 }
-.identity b {
-  background: var(--sp-accent);
-  font: 900 4.5cqw/1 system-ui;
-  letter-spacing: 0.05em;
-  color: white;
-  padding: 1.1cqw 1.6cqw;
-  border-radius: 1.2cqw;
-}
 .identity strong {
-  font-size: 6.7cqw;
+  font-size: 5.8cqw;
   letter-spacing: 0.45cqw;
+  line-height: 1.05;
 }
 .identity span {
   margin-left: auto;
   color: var(--sp-accent);
-  font-size: 4.3cqw;
+  font-size: 3.8cqw;
   font-weight: 700;
 }
 .dossier p {
   text-wrap: balance;
-  margin: 1.6cqw 0 2.2cqw;
-  font-size: 4.35cqw;
-  line-height: 1.55;
+  margin: 1cqw 0 1.2cqw;
+  font-size: 3.7cqw;
+  line-height: 1.45;
   color: #555271;
   font-weight: 500;
-  min-height: 13.5cqw;
 }
 .data {
-  margin-top: 2.4cqw;
+  margin-bottom: 1.2cqw;
   justify-content: space-between;
   color: var(--sp-accent);
-  font-size: 3.9cqw;
+  font-size: 3.65cqw;
   font-weight: 700;
 }
 .data span:first-child {
   color: white;
   background: var(--sp-accent);
-  padding: 0.8cqw 2cqw;
+  padding: 0.7cqw 1.6cqw;
   border-radius: 1.4cqw;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 .data b {
-  font: 900 5cqw system-ui;
+  font: 900 4.2cqw system-ui;
 }
 .sp-round.favorite {
   position: absolute;
-  right: -2%;
-  top: -4%;
+  right: -9%;
+  bottom: 21%;
   width: clamp(38px, 13cqw, 48px);
   height: clamp(38px, 13cqw, 48px);
   z-index: 1;
@@ -133,8 +133,8 @@
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .sp-deck .favorite {
-    top: 0;
-    right: -32%;
+    right: -9%;
+    bottom: 18%;
     width: 38px;
     height: 38px;
   }
@@ -256,14 +256,8 @@ dialog::backdrop {
   border-radius: 1.1cqw;
   box-shadow: 0 0.6cqw 1.5cqw #0004;
 }
-.bookplate small {
-  font: 800 2.65cqw monospace;
-  color: #676588;
-  letter-spacing: 0.2em;
-}
-.bookplate strong {
-  font-size: 6cqw;
-  letter-spacing: 0.08em;
+.bookplate .sp-wordmark {
+  width: 67%;
 }
 .bookplate span {
   font-size: 3.3cqw;
@@ -328,53 +322,40 @@ dialog::backdrop {
   font: 600 10.5cqw monospace;
   letter-spacing: 0.06em;
 }
-.pocket-card .sp-frame {
-  display: grid;
-  grid-template-rows: 63% 1fr;
+.pocket-card {
+  display: block;
+}
+.face.compact {
+  grid-template-rows: 69% minmax(0, 1fr);
+}
+.compact .dossier {
+  padding: 1cqw 14cqw 4cqw 7cqw;
+  justify-content: center;
   gap: 1.4cqw;
-  padding: 3.4cqw;
-  --sp-card-shadow: 0 1px 2px #02061d99;
-  --sp-paper: #fffdf6;
 }
-.pocket-card canvas {
-  object-fit: cover;
+.compact .identity strong {
+  font-size: 10.5cqw;
 }
-.pocket-card .dossier {
-  justify-content: space-around;
-  padding: 2cqw 4cqw;
+.compact .data {
+  justify-content: flex-start;
+  font-size: 5.6cqw;
+  white-space: nowrap;
+  margin: 0;
 }
-.pocket-card .identity {
-  gap: 4cqw;
-}
-.pocket-card .identity b {
-  font-size: 9cqw;
-  padding: 2cqw 3cqw;
-  border-radius: 2.5cqw;
-}
-.pocket-card .identity strong {
-  font-size: 15cqw;
-  letter-spacing: 0.02em;
-}
-.pocket-card .data {
-  font-size: 8.3cqw;
-  margin-top: 0;
-}
-.pocket-card .data span {
-  border-radius: 2cqw;
-  padding: 1.2cqw 2cqw;
-}
-.pocket-card .data b {
-  font-size: 9cqw;
+.compact .data b {
+  font-size: inherit;
 }
 .pocket-card > svg {
   position: absolute;
-  top: 5%;
-  right: 7%;
-  width: 19cqw;
-  height: 19cqw;
+  z-index: 1;
+  left: 6%;
+  top: 46%;
+  width: 17cqw;
+  height: 17cqw;
   color: #ff578e;
   stroke: white;
   filter: drop-shadow(0 1px 2px #34134277);
+  pointer-events: none;
 }
 .detail {
   position: absolute;
@@ -388,13 +369,13 @@ dialog::backdrop {
 .detail .close {
   position: absolute;
   z-index: 1;
-  left: -4%;
-  top: -4%;
+  left: -9%;
+  bottom: 21%;
   width: clamp(38px, 13cqw, 48px);
   height: clamp(38px, 13cqw, 48px);
 }
 .study {
-  --sp-card: min(81vw, 47dvh, 400px);
+  --sp-card: min(81vw, 74dvh, 488px);
 }
 @media (max-width: 560px) {
   .filter span {
@@ -416,21 +397,14 @@ dialog::backdrop {
     height: 52px;
   }
 }
-@container (max-width: 86px) {
-  .pocket-card .data {
+@container (max-width: 140px) {
+  .compact .data {
     display: none;
   }
-  .pocket-card .sp-frame {
-    grid-template-rows: 70% 1fr;
-  }
-  .pocket-card .identity {
-    justify-content: center;
-    gap: 3cqw;
-  }
-  .pocket-card .identity strong {
-    font-size: 17cqw;
+  .compact .identity strong {
+    font-size: 13cqw;
   }
   .missing-card span {
-    font-size: 13cqw;
+    font-size: 12cqw;
   }
 }

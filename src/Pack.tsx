@@ -19,9 +19,10 @@ type Props = {
   onOpen: () => void
   onStart: () => void
   reduced: boolean
+  goldBurst?: boolean
 }
 
-export function Pack({ set, sound, choose, onOpen, onStart, reduced }: Props) {
+export function Pack({ set, sound, choose, onOpen, onStart, reduced, goldBurst }: Props) {
   const prints = useMemo(
     () =>
       packs.map((pack, i) => ({
@@ -42,6 +43,7 @@ export function Pack({ set, sound, choose, onOpen, onStart, reduced }: Props) {
       onStart={onStart}
       sound={sound}
       reduced={reduced}
+      goldBurst={goldBurst}
       shortcuts
     />
   )
