@@ -1,0 +1,4 @@
+interface:
+  display_name: "本地 UI 手测"
+  short_description: "启动并验证项目的本地前端，提供电脑和同一 Wi-Fi 手机可用的手测入口"
+  default_prompt: "使用 $local-ui-test 打开组件库，给出电脑和同一 Wi-Fi 手机可以访问的手测链接。"
