@@ -31,5 +31,7 @@ test('both entries consume the public library and styles without loading game da
   assert.ok(imports('main.tsx').includes('./ui'))
   assert.ok(imports('main.tsx').includes('./ui/styles.css'))
   assert.deepEqual(imports('preview.tsx'), ['./examples', './ui/styles.css', './examples.css'])
-  assert.deepEqual(imports('examples.tsx'), ['./ui'])
+  assert.deepEqual(imports('previewCards.ts'), ['./art/portraits', './ui'])
+  assert.deepEqual(imports('examples.tsx'), ['./PortraitStudy', './previewCards', './ui'])
+  assert.deepEqual(imports('PortraitStudy.tsx'), ['./ui', './art/portraitPixels', './art/portraits', './previewCards'])
 })

@@ -1,3 +1,5 @@
+import { PortraitArtwork, PortraitStudy } from './PortraitStudy'
+import { deal, rarities, suits, type FrameChoice, type PreviewCard } from './previewCards'
 import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
@@ -10,6 +12,7 @@ import {
   Component,
   Gem,
   Orbit,
+  PawPrint,
 } from 'lucide-react'
 import {
   ActionButton,
@@ -31,7 +34,6 @@ import {
   useReducedMotion,
   type Offset,
   type Reveal,
-  type FrameRarity,
   type FrameTraits,
   type Trait,
 } from './ui'
@@ -47,52 +49,65 @@ const sections = [
     icon: PackageOpen,
     info: '点按顶部封条或向右撕开。选择金色星爆后撕开整包，或用半开预览观察粒子。',
   },
-  { name: '揭牌', icon: Blend, info: '切换揭牌效果，比较普通渐显、立体翻面和闪卡的光圈。' },
+  { name: '揭牌', icon: Blend, info: '选择渐显、翻面或闪卡，随机揭开一张角色卡。再次点按可以换一张。' },
   {
     name: '卡册',
     icon: BookOpen,
-    info: '编号 2-3 表示第 2 页第 3 格。窄屏可点露出的邻页，横移查看。',
+    info: '翻页查看随机搭配的角色卡，回翻保留原位。点重新演示可换一本。',
   },
   { name: '控件', icon: Sparkles, info: '尝试收藏按钮、进度指示、属性图和星屑反馈。' },
   {
     name: '卡框',
     icon: Gem,
-    info: '选择稀有度，点按花色镶嵌或取下宝石。最多两颗。选择会同步到卡堆、揭牌和卡册。',
+    info: '单独查看五档卡框，点花色装卸宝石，最多两颗。选择仅用于本页。',
+  },
+  {
+    name: '角色',
+    icon: PawPrint,
+    info: '点头像或用左右键逐张看角色，点卡面放大。卡框和宝石可在这里单独试配。',
   },
   { name: '卡背', icon: Orbit, info: '所有稀有度共用这张卡背。点按翻牌，或单独查看爪印标志。' },
 ]
-const samples = [
-  { id: '01', rarity: 'SSR', traits: ['圣杯'], mode: 'flip' },
-  { id: '02', rarity: 'R', traits: ['长剑'], mode: 'fade' },
-  { id: '03', rarity: 'SR', traits: ['星币', '权杖'], mode: 'foil' },
-  { id: '04', rarity: 'N', traits: [], mode: 'fade' },
-  { id: '05', rarity: 'UR', traits: ['权杖', '圣杯'], mode: 'foil' },
-] as const
-type Sample = (typeof samples)[number]
+const initialFrame: FrameChoice = { rarity: 'SSR', traits: ['圣杯'] }
+type PreviewProps = { reduced: boolean }
 
-type FrameChoice = { rarity: FrameRarity; traits: FrameTraits }
-type PreviewProps = { choice?: FrameChoice; reduced: boolean }
-
-function NumberedCard({
+function SampleCard({
   sample,
-  choice,
-  mode = sample.mode,
-  label = sample.id,
-}: {
-  sample: Sample
-  choice?: FrameChoice
-  mode?: Reveal
-  label?: string
-}) {
-  const { rarity, traits } = choice ?? sample
+  reduced,
+  foil = false,
+}: PreviewProps & { sample: PreviewCard; foil?: boolean }) {
   return (
-    <TraitFrame rarity={rarity} traits={traits} foil={mode === 'foil'}>
-      <div className="sample-number">{label}</div>
+    <TraitFrame rarity={sample.rarity} traits={sample.traits} foil={foil}>
+      <PortraitArtwork card={sample.portrait} reduced={reduced} />
     </TraitFrame>
   )
 }
 
-function BackDemo({ choice, reduced }: PreviewProps) {
+function StackDemo({
+  reduced,
+  report,
+  replay,
+}: PreviewProps & { report: (text: string) => void; replay: () => void }) {
+  const [items] = useState(() => deal(5))
+  const modes = ['flip', 'fade', 'foil', 'fade', 'flip'] as const
+  return (
+    <CardStack
+      items={items}
+      getKey={(s) => s.id}
+      getLabel={(s) => s.portrait.name}
+      getReveal={(s) => modes[s.id]}
+      renderFront={(s) => <SampleCard sample={s} reduced={reduced} foil={modes[s.id] === 'foil'} />}
+      renderBack={() => <CardBack />}
+      onDismiss={(s, v) => report(s.portrait.name + ' · ' + direction(v))}
+      finishLabel="再来一轮"
+      reduced={reduced}
+      onComplete={replay}
+    />
+  )
+}
+
+function BackDemo({ reduced }: PreviewProps) {
+  const [sample] = useState(() => deal(1)[0])
   const [mode, setMode] = useState<'back' | 'front' | 'mark'>('back')
   const mark = mode === 'mark'
   const flip = () => setMode(mode === 'back' ? 'front' : 'back')
@@ -112,7 +127,7 @@ function BackDemo({ choice, reduced }: PreviewProps) {
           </div>
         ) : mode === 'front' ? (
           <CardReveal back={<CardBack />} reduced={reduced}>
-            <NumberedCard sample={samples[0]} choice={choice} />
+            <SampleCard sample={sample} reduced={reduced} />
           </CardReveal>
         ) : (
           <CardBack />
@@ -178,7 +193,9 @@ function direction(offset?: Offset) {
   return ['向右', '右下', '向下', '左下', '向左', '左上', '向上', '右上'][(angle + 8) % 8]
 }
 
-function RevealDemo({ reduced, choice }: PreviewProps) {
+function RevealDemo({ reduced }: PreviewProps) {
+  const [items, shuffle] = useState(() => deal())
+  const [index, select] = useState(0)
   const [kind, set] = useState<Reveal>('flip')
   const modes = [
     ['fade', '渐显'],
@@ -187,9 +204,9 @@ function RevealDemo({ reduced, choice }: PreviewProps) {
   ] as const
   return (
     <div className="specimen">
-      <div className="single" key={kind} style={{ aspectRatio: cardGeometry.ratio }}>
+      <div className="single" key={index} style={{ aspectRatio: cardGeometry.ratio }}>
         <CardReveal kind={kind} reduced={reduced} back={<CardBack />}>
-          <NumberedCard sample={samples[0]} choice={choice} mode={kind} />
+          <SampleCard sample={items[index]} reduced={reduced} foil={kind === 'foil'} />
         </CardReveal>
       </div>
       <div className="variants">
@@ -198,7 +215,13 @@ function RevealDemo({ reduced, choice }: PreviewProps) {
             key={id}
             className="sp-control sp-pill"
             aria-pressed={id === kind}
-            onClick={() => set(id)}
+            onClick={() => {
+              set(id)
+              if (index + 1 === items.length) {
+                shuffle(deal())
+                select(0)
+              } else select(index + 1)
+            }}
           >
             {title}
           </button>
@@ -293,18 +316,18 @@ function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void })
   )
 }
 
-function BinderDemo({ reduced, choice }: PreviewProps) {
+function BinderDemo({ reduced }: PreviewProps) {
   const [page, go] = useState(-1)
-  const pages = samples.map((_, i) =>
-    Array.from({ length: 4 }, (_, j) => {
-      const sample = samples[(i * 4 + j) % samples.length]
-      return (
-        <div key={j}>
-          <NumberedCard sample={sample} label={`${i + 1}-${j + 1}`} choice={choice} mode="fade" />
+  const [pages] = useState(() => {
+    const cards = deal(20)
+    return Array.from({ length: 5 }, (_, i) =>
+      cards.slice(i * 4, i * 4 + 4).map((sample, j) => (
+        <div key={sample.id} data-slot={`${i + 1}-${j + 1}`}>
+          <SampleCard sample={sample} reduced />
         </div>
-      )
-    }),
-  )
+      )),
+    )
+  })
   return (
     <div className="binder-demo">
       <CardBinder
@@ -320,14 +343,11 @@ function BinderDemo({ reduced, choice }: PreviewProps) {
   )
 }
 
-const rarities = ['N', 'R', 'SR', 'SSR', 'UR'] as const
-const suits = ['圣杯', '权杖', '长剑', '星币'] as const
-
-function FrameDemo({
-  choice = samples[0],
+function FrameOptions({
+  choice,
   onChange,
 }: {
-  choice?: FrameChoice
+  choice: FrameChoice
   onChange: (choice: FrameChoice) => void
 }) {
   const { rarity, traits } = choice
@@ -342,65 +362,63 @@ function FrameDemo({
   }
 
   return (
-    <div className="frame-demo">
-      <div className="frame-hero" aria-live="polite">
-        <TraitFrame rarity={rarity} traits={traits} />
-      </div>
-      <div className="frame-options">
-        <div role="group" aria-label="稀有度" className="frame-ranks">
-          {rarities.map((rank) => (
-            <button
-              key={rank}
-              className="sp-control"
-              aria-label={rank}
-              aria-pressed={rank === rarity}
-              onClick={() => onChange({ rarity: rank, traits })}
-            >
-              <TraitFrame rarity={rank} traits={traits} />
-              {rank}
-            </button>
-          ))}
-        </div>
-        <div className="variants frame-traits" role="group" aria-label="特质宝石">
+    <div className="frame-options">
+      <div role="group" aria-label="稀有度" className="frame-ranks">
+        {rarities.map((rank) => (
           <button
-            className="sp-control sp-pill"
-            aria-pressed={!traits.length}
-            onClick={() => setTraits([])}
+            key={rank}
+            className="sp-control"
+            aria-label={rank}
+            aria-pressed={rank === rarity}
+            onClick={() => onChange({ rarity: rank, traits })}
           >
-            无特质
+            <TraitFrame rarity={rank} traits={traits} />
+            {rank}
           </button>
-          {suits.map((trait) => {
-            const active = traits.some((item) => item === trait)
-            return (
-              <button
-                key={trait}
-                className="sp-control sp-pill"
-                aria-pressed={active}
-                disabled={!active && traits.length === 2}
-                onClick={() => toggleTrait(trait)}
-              >
-                <TraitGem trait={trait} />
-                {trait}
-              </button>
-            )
-          })}
-        </div>
+        ))}
+      </div>
+      <div className="variants frame-traits" role="group" aria-label="特质宝石">
+        <button className="sp-control sp-pill" aria-pressed={!traits.length} onClick={() => setTraits([])}>
+          无特质
+        </button>
+        {suits.map((trait) => {
+          const active = traits.some((item) => item === trait)
+          return (
+            <button
+              key={trait}
+              className="sp-control sp-pill"
+              aria-pressed={active}
+              disabled={!active && traits.length === 2}
+              onClick={() => toggleTrait(trait)}
+            >
+              <TraitGem trait={trait} />
+              {trait}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
 }
 
-const links = ['#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#back']
+const links = ['#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
+function currentPage() {
+  const hash = window.location.hash
+  return Math.max(0, links.indexOf(hash === '#portraits' ? '#portrait' : hash))
+}
+
 export function Gallery() {
-  const [page, setPage] = useState(() => Math.max(0, links.indexOf(window.location.hash)))
-  const [choice, setChoice] = useState<FrameChoice>()
+  const [page, setPage] = useState(currentPage)
+  const [frame, setFrame] = useState(initialFrame)
+  const [fitting, setFitting] = useState(initialFrame)
+  const active = links[page]
   const [version, reset] = useState(0)
   const [event, report] = useState('')
   const [simple, toggle] = useState(false)
   const reduced = useReducedMotion(simple)
   useEffect(() => {
     function navigate() {
-      setPage(Math.max(0, links.indexOf(window.location.hash)))
+      setPage(currentPage())
       report('')
     }
     window.addEventListener('hashchange', navigate)
@@ -446,7 +464,8 @@ export function Gallery() {
             aria-label="重新演示"
             title="重新演示"
             onClick={() => {
-              if (page === 5) setChoice(undefined)
+              if (active === '#frame') setFrame(initialFrame)
+              if (active === '#portrait') setFitting(initialFrame)
               replay()
             }}
           >
@@ -455,26 +474,25 @@ export function Gallery() {
         </div>
       </aside>
       <main key={page + '-' + version} className="stage" data-reduced={reduced}>
-        {page === 0 && (
-          <CardStack
-            items={samples}
-            getKey={(s) => s.id}
-            getLabel={(s) => s.id}
-            getReveal={(s) => s.mode}
-            renderFront={(s) => <NumberedCard sample={s} choice={choice} />}
-            renderBack={() => <CardBack />}
-            onDismiss={(s, v) => report(s.id + ' · ' + direction(v))}
-            finishLabel="再来一轮"
-            reduced={reduced}
-            onComplete={() => reset((n) => n + 1)}
-          />
+        {active === '#stack' && <StackDemo reduced={reduced} report={report} replay={replay} />}
+        {active === '#pack' && <TearDemo reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
+        {active === '#reveal' && <RevealDemo reduced={reduced} />}
+        {active === '#binder' && <BinderDemo reduced={reduced} />}
+        {active === '#controls' && <ControlDemo reduced={reduced} />}
+        {active === '#frame' && (
+          <section className="frame-demo" aria-label="独立卡框">
+            <div className="frame-hero">
+              <TraitFrame {...frame} />
+            </div>
+            <FrameOptions choice={frame} onChange={setFrame} />
+          </section>
         )}
-        {page === 1 && <TearDemo reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
-        {page === 2 && <RevealDemo reduced={reduced} choice={choice} />}
-        {page === 3 && <BinderDemo reduced={reduced} choice={choice} />}
-        {page === 4 && <ControlDemo reduced={reduced} />}
-        {page === 5 && <FrameDemo choice={choice} onChange={setChoice} />}
-        {page === 6 && <BackDemo choice={choice} reduced={reduced} />}
+        {active === '#portrait' && (
+          <PortraitStudy choice={fitting} reduced={reduced}>
+            <FrameOptions choice={fitting} onChange={setFitting} />
+          </PortraitStudy>
+        )}
+        {active === '#back' && <BackDemo reduced={reduced} />}
       </main>
     </div>
   )

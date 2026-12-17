@@ -1,13 +1,15 @@
 import React from 'react'
-import { test, afterEach } from 'node:test'
+import { test, afterEach, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { Gallery } from '../src/examples'
 import { Pack } from '../src/Pack'
 import { Album, Deck } from '../src/Deck'
 import { PackSound } from '../src/sound'
 import { draw } from '../src/game'
+import { portraitPixels } from '../src/art/portraitPixels'
+import { portraits, type StudyCard } from '../src/art/portraits'
 import { CardBinder, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
 
 // Exercise the actual React handlers, using a deterministic animation clock.
@@ -984,35 +986,47 @@ test('album keeps the selected series and restores the spread after removing the
   assert.equal(ui.container.querySelectorAll('.pocket-card > svg').length, 0)
 })
 
-test('frame edits carry through stack, reveal, binder and back without losing the selection', () => {
+test('the empty frame and portrait previews retain separate frame choices', (t) => {
+  const hash = window.location.hash
+  window.location.hash = '#frame'
+  t.after(() => { window.location.hash = hash })
   const ui = render(<Gallery />)
-  const choose = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
-  choose('卡框')
+  const button = (name: string) => ui.getByRole('button', { name })
+  const choose = (name: string) => fireEvent.click(button(name))
+  const selected = (name: string) => assert.equal(button(name).getAttribute('aria-pressed'), 'true')
+  const main = ui.getByRole('main')
+
+  assert.equal(main.querySelector('canvas'), null)
+  assert.equal(ui.queryByRole('button', { name: /放大/ }), null)
+  assert.ok(main.querySelector('.sp-trait-frame'))
+  selected('SSR')
+  selected('圣杯')
   choose('UR')
   choose('长剑')
-  for (const entry of ['卡堆', '揭牌', '闪卡', '卡册']) {
-    choose(entry)
-    if (entry === '卡册') {
-      choose('翻开封面')
-      tick()
-    }
-    const cards = ui.container.querySelectorAll<HTMLElement>('main .sp-trait-frame')
-    assert.ok(cards.length > 0, entry)
-    for (const card of cards) {
-      assert.equal(card.style.aspectRatio, String(cardGeometry.ratio))
-      assert.equal(card.querySelector('[role="img"]')?.getAttribute('aria-label'), 'UR，圣杯、长剑')
-      assert.equal(card.querySelectorAll('[data-trait]').length, 2)
-      assert.equal(card.querySelector('[data-inlay]'), null)
-    }
-  }
-  choose('卡框')
-  assert.equal(ui.getByRole('button', { name: 'UR' }).getAttribute('aria-pressed'), 'true')
+  const frame = main.querySelector<HTMLElement>('.frame-hero .sp-trait-frame')
+  assert.ok(frame?.querySelector('svg[aria-label="UR，圣杯、长剑"]'))
+  assert.equal(frame.style.aspectRatio, String(cardGeometry.ratio))
+  assert.equal(frame.querySelectorAll('[data-trait]').length, 2)
+  assert.equal(frame.querySelector('[data-inlay]'), null)
+
+  choose('角色')
+  assert.equal(window.location.hash, '#portrait')
+  selected('SSR')
+  selected('圣杯')
+  choose('R')
   choose('无特质')
-  choose('卡堆')
-  assert.ok(ui.container.querySelector('.sp-front [aria-label="UR，无特质"]'))
-  assert.equal(ui.container.querySelector('.sp-counter .sp-sr-only')?.textContent, '')
-  assert.ok(ui.container.querySelector('.sp-front[aria-hidden="true"]'))
-  assert.equal(ui.container.querySelector<HTMLElement>('.sp-stack')?.style.aspectRatio, String(cardGeometry.ratio))
+  assert.ok(button('放大 杰克·威尔斯').querySelector('[aria-label="R，无特质"]'))
+
+  choose('卡框')
+  assert.equal(window.location.hash, '#frame')
+  selected('UR')
+  selected('圣杯')
+  selected('长剑')
+  assert.equal(ui.getByRole('main').querySelector('canvas'), null)
+  choose('角色')
+  selected('R')
+  selected('无特质')
+  assert.ok(button('放大 杰克·威尔斯').querySelector('[aria-label="R，无特质"]'))
 })
 
 test('the gold burst only appears on a committed opening with motion enabled', () => {
@@ -1107,34 +1121,287 @@ test('album keeps empty slots empty behind the last sleeve and preserves both bo
   assert.ok(ui.getByText('封底内侧'))
 })
 
-test('the gallery uses only numbers for stack and reveal samples, with unique binder locations', () => {
+function mockPreviewRandom(t: TestContext, seed: number) {
+  t.mock.method(Math, 'random', () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  })
+}
+
+function previewCard(card: Element) {
+  const canvas = card.querySelector('canvas[aria-label]')
+  const frame = card.querySelector<HTMLElement>('.sp-trait-frame')
+  const name = canvas?.getAttribute('aria-label')?.replace(/像素立绘$/, '')
+  const appearance = frame?.querySelector('svg[aria-label]')?.getAttribute('aria-label')
+  assert.ok(portraits.some((portrait) => portrait.name === name), name)
+  assert.ok(appearance)
+  assert.equal(frame?.style.aspectRatio, String(cardGeometry.ratio))
+  return { name, appearance, rarity: frame?.dataset.rarity }
+}
+
+test('stack, reveal and card back fronts use portraits with their own frames', async (t) => {
+  const hash = window.location.hash
+  window.location.hash = '#frame'
+  t.after(() => { window.location.hash = hash })
+  mockPreviewRandom(t, 8917)
   const ui = render(<Gallery />)
-  const click = (name: string) => {
-    fireEvent.click(ui.getByRole('button', { name }))
-    tick()
-  }
-  function numbers() {
-    return Array.from(ui.container.querySelectorAll('.sample-number'), (el) => {
-      assert.equal(el.childElementCount, 0)
-      return el.textContent
-    })
-  }
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+
+  click('UR')
+  click('长剑')
+  const samples = []
   for (const tab of ['卡堆', '揭牌', '卡背']) {
     click(tab)
-    if (tab === '卡背') click('翻到正面')
-    assert.deepEqual(numbers(), ['01'])
+    const main = ui.getByRole('main')
+    if (tab === '卡背') {
+      assert.equal(main.querySelector('canvas'), null)
+      click('翻到正面')
+    }
+    const front = main.querySelector('.sp-front')
+    assert.ok(front, tab)
+    samples.push(previewCard(front))
+    assert.equal(main.querySelector('.sample-number'), null)
+    if (tab === '卡堆') {
+      assert.equal(main.querySelector('.sp-counter .sp-sr-only')?.textContent, '')
+      assert.equal(front.getAttribute('aria-hidden'), 'true')
+      assert.equal(main.querySelector<HTMLElement>('.sp-stack')?.style.aspectRatio, String(cardGeometry.ratio))
+      fireEvent.click(ui.getByRole('checkbox', { name: '减少动态效果' }))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, motion.card.readyReduced + 25))
+      })
+      assert.equal(main.querySelector('.sp-counter .sp-sr-only')?.textContent, samples[0].name)
+    }
+    if (tab === '揭牌') {
+      click('闪卡')
+      const foil = main.querySelector('.sp-front:has(.sp-foil)')
+      assert.ok(foil)
+      samples.push(previewCard(foil))
+      const names = new Set([samples.at(-2)!.name, samples.at(-1)!.name])
+      for (let i = 2; i < portraits.length; i++) {
+        click('闪卡')
+        names.add(previewCard(main.querySelector('.sp-front')!).name)
+      }
+      assert.equal(names.size, portraits.length)
+    }
   }
-  click('卡册')
+  assert.ok(samples.some(({ appearance }) => appearance !== 'UR，圣杯、长剑'))
+})
+
+test('the gallery binder keeps all twenty portrait slots and their frames through turns and rerenders', (t) => {
+  const hash = window.location.hash
+  window.location.hash = '#binder'
+  t.after(() => { window.location.hash = hash })
+  mockPreviewRandom(t, 269)
+  const ui = render(<Gallery />)
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const slots = () => [...ui.container.querySelectorAll<HTMLElement>('.sp-pocket [data-slot]')].map((slot) => {
+    const card = previewCard(slot.closest('.sp-pocket')!)
+    assert.ok(within(slot).getByRole('img', { name: card.name + '像素立绘' }))
+    return { position: slot.dataset.slot, ...card }
+  })
+  const toggleMotion = () => fireEvent.click(ui.getByRole('checkbox', { name: '减少动态效果' }))
+
   click('翻开封面')
-  const all = numbers()
+  tick()
+  const first = slots()
+  const snapshots = [first]
   for (let i = 0; i < 2; i++) {
     click('下一页')
-    all.push(...numbers())
+    for (const card of snapshots[i]) {
+      assert.deepEqual(slots().find(({ position }) => position === card.position), card)
+    }
+    tick()
+    snapshots.push(slots())
   }
-  assert.deepEqual(all, Array.from({ length: 20 }, (_, i) => Math.floor(i / 4 + 1) + '-' + (i % 4 + 1)))
+
+  const all = snapshots.flat()
+  const positions = Array.from({ length: 20 }, (_, i) => Math.floor(i / 4 + 1) + '-' + (i % 4 + 1))
+  assert.deepEqual(all.map(({ position }) => position), positions)
+  const firstTwelve = all.slice(0, 12)
+  assert.deepEqual(new Set(firstTwelve.map(({ name }) => name)), new Set(portraits.map(({ name }) => name)))
+  assert.deepEqual(new Set(firstTwelve.map(({ rarity }) => rarity)), new Set(['N', 'R', 'SR', 'SSR', 'UR']))
+  assert.ok(new Set(firstTwelve.map(({ appearance }) => appearance.split('，')[1])).size > 1)
+  assert.equal(ui.container.querySelector('.sample-number'), null)
+
   click('下一页')
-  assert.deepEqual(numbers(), [])
+  tick()
+  assert.deepEqual(slots(), [])
   assert.equal(ui.container.querySelectorAll('.sp-pocket:empty').length, 4)
-  click('上一页')
-  assert.deepEqual(numbers(), all.slice(-8))
+  toggleMotion()
+  for (const expected of [...snapshots].reverse()) {
+    click('上一页')
+    assert.deepEqual(slots(), expected)
+  }
+  ui.rerender(<Gallery />)
+  assert.deepEqual(slots(), first)
+  toggleMotion()
+  assert.deepEqual(slots(), first)
+})
+
+function portraitClock(t: TestContext) {
+  const images = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>()
+  const original = window.HTMLCanvasElement.prototype.getContext
+  t.mock.method(window.HTMLCanvasElement.prototype, 'getContext', function (this: HTMLCanvasElement) {
+    const ctx = original.call(this, '2d')
+    ctx.putImageData = (image: ImageData) => images.set(this, image.data)
+    return ctx
+  })
+  let time = 500
+  t.mock.method(performance, 'now', () => time)
+  const addTime = (ms: number) => {
+    time += ms
+    tick(time)
+  }
+  function expectPose(canvas: HTMLCanvasElement, card: StudyCard, pose: 'idle' | 'signature', frame: number) {
+    const actual = images.get(canvas)
+    const expected = portraitPixels()
+    card.draw(expected, pose, frame)
+    assert.ok(actual && Buffer.from(actual).equals(Buffer.from(expected.data)), [card.name, pose, frame].join(' '))
+  }
+  return { addTime, expectPose }
+}
+
+test('the portrait gallery offers twelve static thumbnails and animates only the selected character', (t) => {
+  const { addTime, expectPose } = portraitClock(t)
+  const hash = window.location.hash
+  window.location.hash = '#portrait'
+  t.after(() => { window.location.hash = hash })
+  const ui = render(<Gallery />)
+  const button = (name: string) => ui.getByRole('button', { name })
+  const choose = (name: string) => fireEvent.click(button(name))
+  const hero = () => {
+    const heroes = ui.container.querySelectorAll('.frame-hero')
+    assert.equal(heroes.length, 1)
+    return heroes[0]
+  }
+  const mainCanvas = () => hero().querySelector('canvas')!
+  const expectSelected = (card: StudyCard) => {
+    assert.equal(hero().getAttribute('aria-label'), '放大 ' + card.name)
+    assert.equal(button(card.name).getAttribute('aria-pressed'), 'true')
+    assert.equal(mainCanvas().getAttribute('aria-label'), card.name + '像素立绘')
+    assert.ok(ui.getByText(card.breed))
+    assert.ok(ui.getByText(card.reason))
+  }
+  const expectThumbnails = () => {
+    const roster = within(ui.getByRole('group', { name: '选择角色' }))
+    const thumbnails = roster.getAllByRole('button')
+    assert.deepEqual(thumbnails.map((thumbnail) => thumbnail.getAttribute('aria-label')), portraits.map(({ name }) => name))
+    for (const card of portraits) {
+      const thumbnail = button(card.name).querySelector('canvas')
+      assert.ok(thumbnail)
+      expectPose(thumbnail, card, 'idle', card.timing.idle.still)
+    }
+  }
+
+  const [jackie, panam] = portraits
+  expectSelected(jackie)
+  assert.equal(mainCanvas().width, 144)
+  assert.equal(mainCanvas().height, 160)
+  assert.equal(frames.size, 1)
+  expectPose(mainCanvas(), jackie, 'idle', 0)
+  expectThumbnails()
+
+  choose('上一个角色')
+  expectSelected(portraits.at(-1)!)
+  fireEvent.keyDown(hero(), { key: 'ArrowRight' })
+  expectSelected(jackie)
+  choose('下一个角色')
+  expectSelected(panam)
+  choose(jackie.name)
+  fireEvent.keyDown(hero(), { key: 'ArrowLeft' })
+  expectSelected(portraits.at(-1)!)
+  choose(jackie.name)
+
+  choose('播放招牌动作')
+  expectPose(mainCanvas(), jackie, 'signature', 0)
+  addTime(2750)
+  const { frameMs, signature, idle } = jackie.timing
+  expectPose(mainCanvas(), jackie, 'idle', (Math.floor(2750 / frameMs) - signature.frames) % idle.frames)
+  expectThumbnails()
+  choose('播放招牌动作')
+  choose('原画')
+  assert.equal(hero().getAttribute('data-raw'), 'true')
+  choose('装框')
+  assert.equal(hero().getAttribute('data-raw'), 'false')
+  expectPose(mainCanvas(), jackie, 'signature', 0)
+
+  choose('停止')
+  assert.equal(frames.size, 0)
+  expectPose(mainCanvas(), jackie, 'idle', idle.still)
+  choose('待机')
+  assert.equal(frames.size, 1)
+  choose('播放招牌动作')
+  addTime(500)
+  choose(panam.name)
+  assert.equal(frames.size, 1)
+  expectPose(mainCanvas(), panam, 'idle', 0)
+
+  fireEvent.click(ui.getByRole('checkbox', { name: '减少动态效果' }))
+  for (const card of portraits) {
+    choose(card.name)
+    expectSelected(card)
+    choose('播放招牌动作')
+    assert.equal(frames.size, 0)
+    addTime(7000)
+    expectPose(mainCanvas(), card, 'signature', card.timing.signature.still)
+  }
+})
+
+test('an enlarged study mirrors the selected animation and its frame settings', (t) => {
+  const { addTime, expectPose } = portraitClock(t)
+  const prototype = window.HTMLDialogElement.prototype
+  const originalOpen = prototype.showModal
+  const originalClose = prototype.close
+  prototype.showModal = function () { this.open = true }
+  prototype.close = function () {
+    this.open = false
+    this.dispatchEvent(new window.Event('close'))
+  }
+  const hash = window.location.hash
+  window.location.hash = '#portrait'
+  t.after(() => {
+    prototype.showModal = originalOpen
+    prototype.close = originalClose
+    window.location.hash = hash
+  })
+  const ui = render(<Gallery />)
+  const choose = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const opener = ui.getByRole('button', { name: '放大 杰克·威尔斯' })
+  choose('UR')
+  choose('长剑')
+  choose('播放招牌动作')
+  const card = portraits[0]
+  const time = 840
+  addTime(time)
+  fireEvent.click(opener)
+  const dialog = ui.getByRole('dialog')
+  const chooseDetail = (name: string) => fireEvent.click(within(dialog).getByRole('button', { name }))
+  const canvas = () => dialog.querySelector('canvas')!
+  expectPose(canvas(), card, 'signature', Math.floor(time / card.timing.frameMs))
+  addTime(time)
+  expectPose(canvas(), card, 'signature', Math.floor(time * 2 / card.timing.frameMs))
+  assert.ok(dialog.querySelector('.sp-trait-frame [aria-label="UR，圣杯、长剑"]'))
+  chooseDetail('播放招牌动作')
+  expectPose(canvas(), card, 'signature', 0)
+  chooseDetail('待机')
+  expectPose(canvas(), card, 'idle', 0)
+  chooseDetail('原画')
+  assert.equal(canvas().closest('.frame-hero')?.getAttribute('data-raw'), 'true')
+  assert.equal(frames.size, 1)
+  chooseDetail('上一个角色')
+  expectPose(canvas(), portraits[11], 'idle', 0)
+  assert.ok(within(dialog).getByText('朱迪·阿尔瓦雷兹'))
+  assert.ok(within(dialog).getByText(portraits[11].breed))
+  assert.ok(within(dialog).getByText(portraits[11].reason))
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+  expectPose(canvas(), card, 'idle', 0)
+  chooseDetail('下一个角色')
+  expectPose(canvas(), portraits[1], 'idle', 0)
+  assert.equal(frames.size, 1)
+  chooseDetail('关闭放大预览')
+  assert.equal(ui.queryByRole('dialog'), null)
+  assert.equal(window.document.activeElement, ui.getByRole('button', { name: '放大 帕南·帕尔默' }))
+  assert.ok(ui.getByRole('button', { name: '放大 帕南·帕尔默' }).matches('[data-raw="true"]'))
+  ui.unmount()
+  assert.equal(frames.size, 0)
 })

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkPoses } from '../.agents/skills/paws-character-artist/scripts/check-poses.mts'
-import type { PortraitPixels } from '../src/art/portraitPixels'
+import { reviewSheet } from '../.agents/skills/paws-character-artist/scripts/review-poses.mts'
+import { portraitHeight, portraitWidth, type PortraitPixels } from '../src/art/portraitPixels'
 import { joint, posePen, track } from '../src/art/portraitPose'
 
 test('single frames can be inspected but cannot stand in for animated clips', () => {
@@ -35,4 +36,37 @@ test('pose checks distinguish deliberate holds, loop closure, blank and unstable
   assert.throws(() => checkPoses(() => {}, 'still', 1), /全透明/)
   let x = 1
   assert.throws(() => checkPoses(p => p.dot('#112233', x++, 1), 'still', 1), /重绘不一致/)
+})
+
+test('pose checks report exact holds including both endpoints without merging across a cut', () => {
+  const draw = (p: PortraitPixels, _: string, i: number) => p.dot('#123456', [2, 2, 3, 3, 3, 2, 2][i], 0)
+  assert.deepEqual(checkPoses(draw, 'idle', 7).holds, [[0, 1], [2, 4], [5, 6]])
+  assert.deepEqual(checkPoses(draw, 'still', 1).holds, [])
+})
+
+test('review rows preserve actor and pose order, isolate outline and show tonal changes', () => {
+  const actor = (color: string) => (p: PortraitPixels, action: string, i: number) => {
+    assert.equal(action, 'greet')
+    p.box(color, i, 0, 4, 4)
+  }
+  const { data, width, height } = reviewSheet([actor('#b0d0f0'), actor('#100028')], 'greet', [6, 0])
+  const xGap = (width - 2 * portraitWidth) / 3
+  const yGap = (height - 3 * portraitHeight) / 3
+  const rgb = (x: number, y: number) => {
+    const start = ((y + yGap) * width + x + xGap) * 3
+    return data.toString('hex', start, start + 3)
+  }
+  const second = 1.5 * portraitHeight + yGap
+  assert.equal(rgb(6, 0), 'b0d0f0')
+  assert.equal(rgb(6, second), '100028')
+  assert.equal(rgb(0, 0), rgb(6, portraitHeight + 12))
+  assert.equal(rgb(0, 0), rgb(6 + portraitWidth + xGap, 0))
+  assert.equal(rgb(portraitWidth + xGap, 0), 'b0d0f0')
+  assert.equal(rgb(3, portraitHeight), rgb(3, second + portraitHeight))
+  assert.notEqual(rgb(3, portraitHeight), rgb(0, portraitHeight))
+  const tone = 3 + portraitWidth / 2
+  assert.notEqual(rgb(tone, portraitHeight), rgb(tone, second + portraitHeight))
+  assert.throws(() => reviewSheet([actor('#cc3300')], 'greet', [-1]), /帧号/)
+  assert.throws(() => reviewSheet([() => {}], 'still', [0]), /全透明/)
+  assert.throws(() => reviewSheet([p => p.box('#ffffff', 0, 0, p.width, p.height)], 'idle', [0]), /背景/)
 })
