@@ -16,6 +16,18 @@ function changed(a: Uint8ClampedArray, b: Uint8ClampedArray) {
   return pixels
 }
 
+// Exact holds only. A held torso with moving ears still needs a visual check.
+function heldFrames(deltas: number[]) {
+  const holds: [number, number][] = []
+  for (let i = 0; i < deltas.length; i++) {
+    if (deltas[i] !== 0) continue
+    const start = i
+    while (deltas[i + 1] === 0) i++
+    holds.push([start, i + 1])
+  }
+  return holds
+}
+
 export function checkPoses(draw: Draw, action: string, frames: number) {
   if (!action || !Number.isSafeInteger(frames) || frames < 1) throw Error('需指定动作和正整数帧数')
   if ((action === 'still') !== (frames === 1)) throw Error('单帧只用于 still=1，动作至少需要两帧')
@@ -37,17 +49,29 @@ export function checkPoses(draw: Draw, action: string, frames: number) {
     last = p.data
   }
   if (frames > 1 && hashes.size === 1) throw Error(action + ' 没有像素变化')
-  return { action, frames, distinct: hashes.size, deltas, lastToFirst: changed(last!, first!) }
+  return {
+    action,
+    frames,
+    distinct: hashes.size,
+    deltas,
+    holds: heldFrames(deltas),
+    lastToFirst: changed(last!, first!),
+  }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [file, name, ...actions] = process.argv.slice(2)
-  if (!file || !name || !actions.length) throw Error('需要 src/art/文件.ts 导出函数名 动作=帧数 …')
+export async function loadDraw(file: string, name: string): Promise<Draw> {
   const root = realpathSync(fileURLToPath(new URL('../../../../src/art/', import.meta.url)))
   const path = realpathSync(file)
   if (!path.startsWith(root + sep) || !path.endsWith('.ts')) throw Error('只从项目 src/art 加载绘制模块')
   const draw = (await import(pathToFileURL(path).href))[name]
   if (typeof draw !== 'function') throw Error('找不到导出的绘制函数 ' + name)
+  return draw
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [file, name, ...actions] = process.argv.slice(2)
+  if (!file || !name || !actions.length) throw Error('需要 src/art/文件.ts 导出函数名 动作=帧数 …')
+  const draw = await loadDraw(file, name)
   for (const spec of actions) {
     const [action, count] = spec.split('=')
     if (!/^[a-z][\w-]*=\d+$/i.test(spec)) throw Error('参数格式应为 动作=帧数')
