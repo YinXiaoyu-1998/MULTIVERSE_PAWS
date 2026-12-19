@@ -2,11 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { ChevronLeft, ChevronRight, Frame, Image, Maximize2, Play, Square, X, Zap } from 'lucide-react'
 import { RoundButton, TraitFrame } from './ui'
 import { portraitHeight, portraitPixels, portraitWidth } from './art/portraitPixels'
-import { portraits, type StudyCard } from './art/portraits'
+import { portraitSeries, type StudyCard } from './art/portraits'
 import type { FrameChoice } from './previewCards'
 
 type Playback = { pose: 'idle' | 'signature' | 'still' }
 const idlePlayback: Playback = { pose: 'idle' }
+type Series = (typeof portraitSeries)[number]
+
+function initialSeries(): Series {
+  const id = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('series')
+  return portraitSeries.find((option) => option.id === id) ?? portraitSeries[0]
+}
 
 type ArtworkProps = {
   card: StudyCard
@@ -21,20 +27,23 @@ export function PortraitArtwork({ card, playback = idlePlayback, reduced, decora
 
   useLayoutEffect(() => {
     const ctx = ref.current!.getContext('2d')!
-    const { frameMs, idle, signature } = card.timing
+    const { idle, signature } = card.timing
     const { pose } = playback
     const start = performance.now()
+    const duration = pose === 'signature' ? signature.frames * 1000 / signature.fps : 0
     let previous = -1
     function update(now: number) {
-      const step = Math.max(0, Math.floor((now - start) / frameMs))
+      const elapsed = Math.max(0, now - start)
+      const performing = elapsed < duration
+      const clip = performing ? signature : idle
+      const localTime = performing ? elapsed : elapsed - duration
+      const frame = reduced || pose === 'still'
+        ? clip.still
+        : Math.floor(localTime * clip.fps / 1000) % clip.frames
+      // Idle restarts at zero even if the display skipped the end of a gesture.
+      const step = performing ? frame : frame + signature.frames
       if (step === previous) return
       previous = step
-      const performing = pose === 'signature' && (reduced || step < signature.frames)
-      let frame = idle.still
-      if (performing) frame = reduced ? signature.still : step
-      else if (!reduced && pose !== 'still') {
-        frame = (step - (pose === 'signature' ? signature.frames : 0)) % idle.frames
-      }
       const pixels = portraitPixels()
       card.draw(pixels, performing ? 'signature' : 'idle', frame)
       const image = ctx.createImageData(portraitWidth, portraitHeight)
@@ -71,6 +80,7 @@ type StudyProps = {
 
 export function PortraitStudy({ choice, reduced, children }: StudyProps) {
   const [index, select] = useState(0)
+  const [series, setSeries] = useState<Series>(initialSeries)
   const [playback, setPlayback] = useState<Playback>(idlePlayback)
   const [raw, setRaw] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -82,10 +92,18 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
     enlarged.current?.getContext('2d')?.putImageData(image, 0, 0)
   }, [])
   const [zoom, setZoom] = useState(false)
-  const card = portraits[index]
+  const { cards } = series
+  const card = cards[index]
 
   function browse(offset: number) {
-    select((current) => (current + offset + portraits.length) % portraits.length)
+    select((current) => (current + offset + cards.length) % cards.length)
+    setPlayback((current) => (current.pose === 'still' ? current : idlePlayback))
+  }
+
+  function chooseSeries(next: Series) {
+    if (next === series) return
+    setSeries(next)
+    select(0)
     setPlayback((current) => (current.pose === 'still' ? current : idlePlayback))
   }
 
@@ -98,7 +116,7 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [])
+  }, [cards])
 
   useLayoutEffect(() => {
     if (!zoom) return
@@ -115,7 +133,7 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
       <div aria-live="polite">
         <h3>{card.name}</h3>
         <span>
-          {index + 1} / {portraits.length} · {card.gesture}
+          {index + 1} / {cards.length} · {card.gesture}
         </span>
       </div>
       <RoundButton aria-label="下一个角色" onClick={() => browse(1)}>
@@ -182,9 +200,21 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
         {description}
       </div>
       <div className="portrait-tools">
-        <h2>赛博朋克 2077</h2>
+        <div className="variants portrait-series" role="group" aria-label="角色系列">
+          {portraitSeries.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              className="sp-control sp-pill"
+              aria-pressed={series === option}
+              onClick={() => chooseSeries(option)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
         <div className="portrait-roster" role="group" aria-label="选择角色">
-          {portraits.map((item, i) => (
+          {cards.map((item, i) => (
             <button
               type="button"
               className="sp-control"

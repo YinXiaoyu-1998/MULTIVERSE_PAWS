@@ -60,7 +60,9 @@
 | 动效试样 | 在实际卡框中能播放角色动作，记录预览入口、动作名和观察结果，等待验收 |
 | 通过验收 | 角色动作、造型与装框均已验证，用户明确认可动态版本。记录版本和确认依据 |
 
-**已通过验收的动态样例**　《赛博朋克 2077》十二张角色立绘与动作（2026-12-17，用户肯定动态效果并要求在组件库中使用）。品种细分为造型参考，稀有度、特质和游戏入池另行决定。减少动态效果时允许显示经挑选的静止帧，验收仍须在正常模式下实际播放。
+**已通过验收的动态样例**　《赛博朋克 2077》和《漫威漫画》各十二张角色立绘与动作，均已采纳并用于组件库。品种细分为造型参考，稀有度、特质和游戏入池另行决定。减少动态效果时允许显示经挑选的静止帧，验收仍须在正常模式下实际播放。
+
+**风格锚点（2026-12-17 用户点名）**　亚当·重锤、女 V、帕南·帕尔默、竹村五郎、朱迪·阿尔瓦雷兹。用户认为这五张做得最好，新卡的对照基准优先取这五位；其余已通过样例作补充参照。
 
 ## 制作与验收
 
@@ -88,3 +90,38 @@
 | [04 朱迪·阿尔瓦雷兹](src/art/cyberpunk2077.ts) | 美国短毛猫 | 圆润的眼廓让朱迪追踪超梦波形时的细微眼神更清楚。 | 倒带追踪 | 48 / 34 | 21 | 星币 |
 
 [角色预览](ui.html#portrait)一次只播放一位。点击头像、箭头或用左右键切换，点卡面放大。品种与理由在卡面下方展示，不印在角色原画上。卡框、宝石只在本页试配。
+
+## 《漫威漫画》角色素材
+
+**已验收。** 十二张卡均采用第六版的立绘、待机和招牌动作。钢铁侠和末日博士的独立头像用 `draw…Head` 保留面甲状态，`draw…Face` 只供内部核对骨相。
+
+用近景表现动物的骨相和神情。万磁王的盔沿让出两眼和鼻梁，颊毛向耳后展开。末日博士始终佩戴全脸铁面，鼻梁、短吻和下颌均由钢板包覆，眼孔沿眼睑开口。钢铁侠常态合盔，金面板缩短，颊板沿胡须垫分开。蜘蛛侠、死侍和毒液保留眼周标记，露出虹膜。犬类用垂耳、鼻梁长度、腮部和口角区分，动作中检查刀爪、盾、短棍等与眼鼻的相对位置。
+
+[角色预览](ui.html?series=marvel#portrait)中选择「漫威漫画」，点头像看循环待机，点「播放招牌动作」单次播放并回到待机。待机每秒 12 帧，招牌动作每秒 24 帧，帧号从 0 起算。减少动态效果时分别显示待机首帧和招牌关键帧。切换系列回到该组第一张。十二张卡均已加入组件库的随机样卡。稀有度和特质仅供试配，正式游戏卡池与存档保持不变。
+
+**第六版动作细节（2026-12-18）**
+
+- 金刚狼先收拳，再沿拳背从指缝伸出三爪。惩罚者从侧举转成正对镜头，第 38 和 47 帧左右交替开火，随后各自后坐、回稳。
+- 雷神四指扣柄，拇指反压，锤柄上下两段随虎口转动。蜘蛛侠屈腕扣住中间两指，从腕缝射丝，散开的丝股受力绷直。
+- 钢铁侠待机时合盔，眼灯常亮。招牌动作开始后熄灯、解锁下颌。耳侧连杆带动金色面甲越过头顶，翻到脑后。第 25 至 54 帧，面甲完全藏起，额头和两耳之间不留压扁的甲片。第 40 帧露出蓝眼和笑意。面甲沿原路回落，下颌锁紧后点亮眼灯。
+- 美国队长举盾后分别在第 18、29、42、56 帧挡下四发子弹。弹头从各自的接触点改向飞离，盾、肩、垂耳依次回弹。
+- 浩克挥拳加速落地，落点带出碎石和尘土。夜魔侠的缆绳跟着棍端收放。
+- 死侍两爪错开合拢成心再回弹。毒液的舌尖晚于舌根卷起。万磁王张爪带起错时旋转的碎铁。
+- 末日博士（毁灭博士）抬起铁手，翻掌后燃起绿黑色火焰。火苗在掌心聚拢，指节、眼下和面甲映出绿光。握爪熄火后回到待机。
+
+源图均取自用户提供的 `漫威漫画.zip`，下表列出压缩包内路径，链接指向随附 `sources.json` 记录的出处。原始资料不打包进前端。
+
+| 角色 | 品种与选种理由 | 招牌动作 | 待机 / 招牌帧数 | 关键帧 | 参考图与出处 |
+| --- | --- | --- | --- | --- | --- |
+| [金刚狼](src/art/marvelClaws.ts) | 西伯利亚猫。宽颊蓬毛托住尖耳面罩，压低眉眼时更显罗根的凶悍。 | 亮爪扑击 | 46 / 62 | 24 | [`漫威漫画/金刚狼/references/e625a6a86691d1e5a13c5f06c74ff1a22d0a6f6f6bd62ab1685bd8aacdd615fb.webp`](https://www.marvel.com/articles/comics/wolverine-logan-james-howlett-every-costume-list) |
+| [蜘蛛侠](src/art/marvelWeb.ts) | 孟加拉猫。修长前肢和灵巧腕爪，让倒挂中的彼得也能准确射丝。 | 倒挂射丝 | 53 / 76 | 32 | [`漫威漫画/蜘蛛侠/references/a94bcd0c2e417c5fe41b3900561d41915eb7e651f61e07a55215a575d51c8aca.webp`](https://www.marvel.com/characters/spider-man-peter-parker/in-comics/profile) |
+| [钢铁侠](src/art/marvelIronMan.ts) | 暹罗猫。短吻和宽颊定下面甲的轮廓，开面时露出托尼的蓝眼和笑意。 | 掀甲一笑 | 41 / 80 | 40 | [`漫威漫画/钢铁侠/references/ed384c34715163b9995c386a38a3d83bad4023b9b52b540439696a8a1bbbd275.webp`](https://www.marvel.com/characters/iron-man-tony-stark/in-comics) |
+| [美国队长](src/art/marvelArmor.ts) | 拉布拉多寻回犬。宽鼻梁和温和的垂耳，让举盾护人的队长多一分亲近。 | 连挡四发 | 47 / 88 | 42 | [`漫威漫画/美国队长/references/712e2c900aa4514f046b26e3ac322ee2a269394f5a326745a0788cac1b298584.webp`](https://www.marvel.com/characters/captain-america-steve-rogers/in-comics) |
+| [雷神](src/art/marvelArmor.ts) | 金毛寻回犬。耳边长毛随挥锤扬起，映着电光显出索尔冲锋时的豪气。 | 挥锤引雷 | 53 / 70 | 34 | [`漫威漫画/雷神/references/ee08897d1e896531f9184726f5dca736bab46aaf472e0130254e3de3e9bd2f9b.jpg`](https://www.marvel.com/comics/issue/44198/thor_god_of_thunder_2012_1) |
+| [浩克](src/art/marvelHulk.ts) | 卡斯罗犬。厚颈连着宽肩，短吻咬紧时能看出浩克砸地前的蓄力。 | 怒拳砸地 | 45 / 68 | 30 | [`漫威漫画/浩克/references/be3750dea9524412bfbc87607474b876fd8b1142eda67e8012d37f3b5b8e6284.webp`](https://www.marvel.com/characters/hulk-bruce-banner/in-comics) |
+| [夜魔侠](src/art/marvelStreet.ts) | 杜宾犬。高竖的耳尖先转向声源，长吻随后领着夜魔侠挥棍。 | 听声甩棍 | 26 / 68 | 28 | [`漫威漫画/夜魔侠/references/4e3b484856c4b57a2a0841b6841d6290f6915505c6811b7d379e6b3ba24b553c.jpg`](https://www.marvel.com/comics/issue/36508/daredevil-2011-1) |
+| [惩罚者](src/art/marvelStreet.ts) | 罗威纳犬。深色宽额压着一双警觉的眼睛，衬出弗兰克的沉默戒备。 | 双枪连射 | 31 / 76 | 38 | [`漫威漫画/惩罚者/references/416ad2e1e80bb8f8146080db47472f31b5214070cadd5d25299ad3c9293b2c14.jpg`](https://mikezeck.com/marvel-comics-3/punisher) |
+| [死侍](src/art/marvelStreet.ts) | 德文卷毛猫。外张的大耳和短小的口鼻，让死侍歪头卖乖时格外俏皮。 | 歪头比心 | 29 / 72 | 36 | [`漫威漫画/死侍/references/b6558dde391fc70643bb8adde0146e65172ce2448f11805911a15ebec8988ded.webp`](https://www.marvel.com/characters/deadpool-wade-wilson/in-comics/profile) |
+| [毒液](src/art/marvelVenom.ts) | 牛头梗犬。弧形鼻梁一直延到吻端，给毒液咧开的尖牙留出长弧线。 | 裂颚卷舌 | 50 / 80 | 32 | [`漫威漫画/毒液/references/c0f57350269c8bd5af7bbe98cb04e6ecab2e64218bce88cf765e1b298e6dc16e.jpg`](https://www.marvel.com/comics/issue/23477/venom-lethal-protector-1993-1)、[`漫威漫画/毒液/references/c83380045b92d53b80995ec42d9a4c8be7633d7231c08c6be775b8b0ed676dbc.webp`](https://www.marvel.com/characters/venom-eddie-brock) |
+| [万磁王](src/art/marvelMagneto.ts) | 挪威森林猫。厚实颈毛托起头盔，抬爪时仍能看出万磁王从容的威势。 | 磁悬废铁 | 48 / 78 | 34 | [`漫威漫画/万磁王/references/d0b08e26c80f50c7f825cb8b5f2d2492af6402622840d2e48cf8dc56d32205da.jpg`](https://en.wikipedia.org/wiki/File:Magneto_%28Marvel_Comics_character%29.jpg) |
+| [末日博士](src/art/marvelDoom.ts) | 俄罗斯蓝猫。铁面顺着猫的短吻收拢，露出的琥珀色眼睛透出君主的冷峻。 | 掌心幽焰 | 53 / 92 | 46 | [`漫威漫画/末日博士/references/0bef10ecc416f935423bec7224302d1916e5b60fc0f07af40ee7797b3a58f383.webp`](https://www.marvel.com/articles/comics/exclusive-the-first-look-inside-doctor-doom-1)、[`漫威漫画/末日博士/references/bf3671c6ce072e9cbaf693184392670572d25a33d066854ff1b03e8359e182c0.jpg`](https://www.marvel.com/comics/issue/78642/doctor_doom_2019_1) |

@@ -9,7 +9,7 @@ import { Album, Deck } from '../src/Deck'
 import { PackSound } from '../src/sound'
 import { draw } from '../src/game'
 import { portraitPixels } from '../src/art/portraitPixels'
-import { portraits, type StudyCard } from '../src/art/portraits'
+import { cyberpunkPortraits, marvelPortraits, portraits, type StudyCard } from '../src/art/portraits'
 import { CardBinder, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
 
 // Exercise the actual React handlers, using a deterministic animation clock.
@@ -1181,7 +1181,7 @@ test('stack, reveal and card back fronts use portraits with their own frames', a
         click('闪卡')
         names.add(previewCard(main.querySelector('.sp-front')!).name)
       }
-      assert.equal(names.size, portraits.length)
+      assert.deepEqual(names, new Set(portraits.map(({ name }) => name)))
     }
   }
   assert.ok(samples.some(({ appearance }) => appearance !== 'UR，圣杯、长剑'))
@@ -1217,10 +1217,12 @@ test('the gallery binder keeps all twenty portrait slots and their frames throug
   const all = snapshots.flat()
   const positions = Array.from({ length: 20 }, (_, i) => Math.floor(i / 4 + 1) + '-' + (i % 4 + 1))
   assert.deepEqual(all.map(({ position }) => position), positions)
-  const firstTwelve = all.slice(0, 12)
-  assert.deepEqual(new Set(firstTwelve.map(({ name }) => name)), new Set(portraits.map(({ name }) => name)))
-  assert.deepEqual(new Set(firstTwelve.map(({ rarity }) => rarity)), new Set(['N', 'R', 'SR', 'SSR', 'UR']))
-  assert.ok(new Set(firstTwelve.map(({ appearance }) => appearance.split('，')[1])).size > 1)
+  const names = new Set(all.map(({ name }) => name))
+  assert.equal(names.size, 20)
+  assert.ok(cyberpunkPortraits.some(({ name }) => names.has(name)))
+  assert.ok(marvelPortraits.some(({ name }) => names.has(name)))
+  assert.deepEqual(new Set(all.map(({ rarity }) => rarity)), new Set(['N', 'R', 'SR', 'SSR', 'UR']))
+  assert.ok(new Set(all.map(({ appearance }) => appearance.split('，')[1])).size > 1)
   assert.equal(ui.container.querySelector('.sample-number'), null)
 
   click('下一页')
@@ -1285,15 +1287,15 @@ test('the portrait gallery offers twelve static thumbnails and animates only the
   const expectThumbnails = () => {
     const roster = within(ui.getByRole('group', { name: '选择角色' }))
     const thumbnails = roster.getAllByRole('button')
-    assert.deepEqual(thumbnails.map((thumbnail) => thumbnail.getAttribute('aria-label')), portraits.map(({ name }) => name))
-    for (const card of portraits) {
+    assert.deepEqual(thumbnails.map((thumbnail) => thumbnail.getAttribute('aria-label')), cyberpunkPortraits.map(({ name }) => name))
+    for (const card of cyberpunkPortraits) {
       const thumbnail = button(card.name).querySelector('canvas')
       assert.ok(thumbnail)
       expectPose(thumbnail, card, 'idle', card.timing.idle.still)
     }
   }
 
-  const [jackie, panam] = portraits
+  const [jackie, panam] = cyberpunkPortraits
   expectSelected(jackie)
   assert.equal(mainCanvas().width, 144)
   assert.equal(mainCanvas().height, 160)
@@ -1302,21 +1304,23 @@ test('the portrait gallery offers twelve static thumbnails and animates only the
   expectThumbnails()
 
   choose('上一个角色')
-  expectSelected(portraits.at(-1)!)
+  expectSelected(cyberpunkPortraits.at(-1)!)
   fireEvent.keyDown(hero(), { key: 'ArrowRight' })
   expectSelected(jackie)
   choose('下一个角色')
   expectSelected(panam)
   choose(jackie.name)
   fireEvent.keyDown(hero(), { key: 'ArrowLeft' })
-  expectSelected(portraits.at(-1)!)
+  expectSelected(cyberpunkPortraits.at(-1)!)
   choose(jackie.name)
 
   choose('播放招牌动作')
   expectPose(mainCanvas(), jackie, 'signature', 0)
   addTime(2750)
-  const { frameMs, signature, idle } = jackie.timing
-  expectPose(mainCanvas(), jackie, 'idle', (Math.floor(2750 / frameMs) - signature.frames) % idle.frames)
+  const { signature, idle } = jackie.timing
+  assert.equal(signature.fps, 12)
+  assert.equal(idle.fps, 12)
+  expectPose(mainCanvas(), jackie, 'idle', (Math.floor(2750 * 12 / 1000) - signature.frames) % idle.frames)
   expectThumbnails()
   choose('播放招牌动作')
   choose('原画')
@@ -1337,7 +1341,7 @@ test('the portrait gallery offers twelve static thumbnails and animates only the
   expectPose(mainCanvas(), panam, 'idle', 0)
 
   fireEvent.click(ui.getByRole('checkbox', { name: '减少动态效果' }))
-  for (const card of portraits) {
+  for (const card of cyberpunkPortraits) {
     choose(card.name)
     expectSelected(card)
     choose('播放招牌动作')
@@ -1370,16 +1374,16 @@ test('an enlarged study mirrors the selected animation and its frame settings', 
   choose('UR')
   choose('长剑')
   choose('播放招牌动作')
-  const card = portraits[0]
+  const card = cyberpunkPortraits[0]
   const time = 840
   addTime(time)
   fireEvent.click(opener)
   const dialog = ui.getByRole('dialog')
   const chooseDetail = (name: string) => fireEvent.click(within(dialog).getByRole('button', { name }))
   const canvas = () => dialog.querySelector('canvas')!
-  expectPose(canvas(), card, 'signature', Math.floor(time / card.timing.frameMs))
+  expectPose(canvas(), card, 'signature', Math.floor(time * 12 / 1000))
   addTime(time)
-  expectPose(canvas(), card, 'signature', Math.floor(time * 2 / card.timing.frameMs))
+  expectPose(canvas(), card, 'signature', Math.floor(time * 2 * 12 / 1000))
   assert.ok(dialog.querySelector('.sp-trait-frame [aria-label="UR，圣杯、长剑"]'))
   chooseDetail('播放招牌动作')
   expectPose(canvas(), card, 'signature', 0)
@@ -1389,14 +1393,14 @@ test('an enlarged study mirrors the selected animation and its frame settings', 
   assert.equal(canvas().closest('.frame-hero')?.getAttribute('data-raw'), 'true')
   assert.equal(frames.size, 1)
   chooseDetail('上一个角色')
-  expectPose(canvas(), portraits[11], 'idle', 0)
+  expectPose(canvas(), cyberpunkPortraits[11], 'idle', 0)
   assert.ok(within(dialog).getByText('朱迪·阿尔瓦雷兹'))
-  assert.ok(within(dialog).getByText(portraits[11].breed))
-  assert.ok(within(dialog).getByText(portraits[11].reason))
+  assert.ok(within(dialog).getByText(cyberpunkPortraits[11].breed))
+  assert.ok(within(dialog).getByText(cyberpunkPortraits[11].reason))
   fireEvent.keyDown(dialog, { key: 'ArrowRight' })
   expectPose(canvas(), card, 'idle', 0)
   chooseDetail('下一个角色')
-  expectPose(canvas(), portraits[1], 'idle', 0)
+  expectPose(canvas(), cyberpunkPortraits[1], 'idle', 0)
   assert.equal(frames.size, 1)
   chooseDetail('关闭放大预览')
   assert.equal(ui.queryByRole('dialog'), null)
