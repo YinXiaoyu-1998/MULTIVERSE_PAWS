@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#0b0b22',
   deep = '#1f1938',
@@ -463,6 +464,11 @@ function hoodedHead(q: Pen, s: State) {
   line(white, 31, 41, 41, 30, 50, 24)
   line(lemon, 36, 47, 50, 38, 61, 35)
   line(jade, 74, 35, 84, 38, 92, 29)
+  poly(forest, 45, 38, 58, 31, 82, 27, 67, 34, 80, 36, 62, 35)
+  line('#27a35a', 44, 35, 56, 28, 72, 24)
+  line(moss, 70, 20, 83, 15, 93, 17)
+  line(lemon, 42, 32, 52, 25, 61, 21)
+  line(leaf, 99, 21, 94, 29, 90, 32)
   line(mintEdge, 83, 10, 94, 13, 101, 20)
   if(s.pulse>0.24) {
     line(emerald,23,73,26,46,41,32)
@@ -480,6 +486,8 @@ export function drawDoomCharacter(p: PortraitPixels, action: string, frame: numb
   const s = pose(action, frame)
   hoodedHead(q, s)
   mantle(q, s)
+  // Paint the changing cast on the cloak before drawing the dark core of the flame.
+  spill(p, 0x26ff60, s.x, s.y - 12, 33, 39, s.pulse * .56)
   gauntlet(q, s)
 }
 
@@ -503,6 +511,11 @@ export function drawDoom(p: PortraitPixels, action: string, frame: number) {
   ].entries()) box(c, 0, 8 + i * 14, 144, 160)
   oval(sky(0xffed9a,0xdb8760), 23, 65, 25)
   oval(sky(0xfffee2,0xffb76c), 23, 65, 20)
+  const breeze = Math.sin(2 * Math.PI * frame / (action === 'idle' ? 52 : 91))
+  const drift = round(4 * breeze)
+  poly(sky(0xffac55,0x8c344b), -4, 33, 8, 32, 21 + drift, 27, 37 + drift, 26, 28 + drift, 30, 4, 35)
+  line(sky(0xffd673,0xb83e45), 4, 36, 20 + drift, 33, 32 + drift, 33)
+  spill(p, 0xff7b14, 20, 60, 46, 54, .6 - shade * .39)
   for (const [x, y, w] of [
     [2, 54, 11],
     [17, 83, 8],
@@ -531,5 +544,6 @@ export function drawDoom(p: PortraitPixels, action: string, frame: number) {
     line(shade>0.6?jade:leaf,10,74,12,79,12,99)
     line(leaf,15,95,23,93)
   }
+  spill(p, 0x15fa60, 21, 83, 55, 62, shade * .74)
   drawDoomCharacter(p, action, frame)
 }

@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const round = Math.round
 
@@ -108,6 +109,14 @@ function siamese(q: Pen, pose: Pose) {
   poly(ink,77,79,81,76,91,76,94,79,87,86,83,86)
   line('#e68593',80,78,89,78,91,79)
   box(cream,88,78,2)
+  // His left cheek lifts a beat after he makes eye contact.
+  if (aim > .35) {
+    const grin = 3 * aim
+    poly(plum, 65, 90 - grin, 78, 93, 85, 89, 81, 92 + grin, 74, 94 + grin, 69, 92 + grin)
+    line('#f57978', 72, 92 + grin, 76, 93 + grin, 79, 92 + grin)
+    line(sun, 68, 91 - grin, 73, 92, 79, 92)
+    line(rose, 61, 87, 64, 86, 66, 87)
+  }
   line(plum,85,85,85,89,78,93,72,93,65,90-aim*2)
   line(plum,85,89,92,92,98,90)
   for (const [x,y] of [[69,86],[73,84],[74,88],[96,84],[99,82]]) box(rose,x,y)
@@ -146,7 +155,8 @@ export function drawIronManCharacter(p: PortraitPixels, action: string, frame: n
   const { layer, poly, line, box, oval } = q
   const pose = ironPose(action,frame)
   const { lean, breath } = pose
-  layer(joint(58,119,-0.09*lean,4*lean,breath-3*lean))
+  const chest = joint(58,119,-0.09*lean,4*lean,breath-3*lean)
+  layer(chest)
   poly(ink,-14,166,-5,113,6,100,34,88,86,85,119,94,148,119,149,170)
   poly(wine,8,160,16,108,51,87,101,92,136,116,123,165)
   poly(red,25,154,46,111,81,103,111,109,133,144,95,138,68,151,49,138)
@@ -207,6 +217,12 @@ export function drawIronManCharacter(p: PortraitPixels, action: string, frame: n
   line(white,11,141,14,138,21,137)
   line(amber,15,157,21,147,33,140)
   line(ink,6,160,10,151,16,148,22,141)
+  const [cx, cy] = chest(74, 142)
+  const power = action === 'idle'
+    ? track(frame, [0, .4], [9, .65], [19, .29], [24, .49], [29, .34], [40, .4])
+    : track(frame, [0, .4], [12, .2], [24, .7], [42, .36], [65, .25], [74, .9], [79, .4])
+  spill(p, 0x00baff, cx, cy, 39, 33, power)
+  spill(p, 0x3acaff, cx, cy, 47, 3, power * .8)
   armoredHead(q,pose)
 }
 
@@ -233,6 +249,7 @@ export function drawIronMan(p: PortraitPixels, action: string, frame: number) {
     p.oval(red,x,y,6)
     p.oval(gold,x,y,4)
     p.oval(sun,x,y,2)
+    spill(p, 0xff6b14, x, y, 17, 17, .56)
   }
   drawIronManCharacter(p,action,frame)
 }
@@ -368,6 +385,11 @@ function faceplate(q: Pen, { head, visor: v, light, glance }: Pose) {
   line(cream,74,46,89,45,98,31)
   line(cream,34,62,44,43,58,32)
   line(sun,97,33,105,42,111,57)
+  const gleam = round(7 * glance + 14 * lift)
+  poly(cream, 49 + gleam, 50, 55 + gleam, 40, 59 + gleam, 38, 53 + gleam, 50)
+  line(white, 48 + gleam, 50, 54 + gleam, 40)
+  poly('#f9a824', 72, 53, 95, 46, 102, 39, 106, 46, 89, 52, 84, 59)
+  line(sun, 69, 50, 80, 47, 87, 47)
 
   if (lift > 0.05) {
     // A bevel on the underside becomes visible as the jaw clears.

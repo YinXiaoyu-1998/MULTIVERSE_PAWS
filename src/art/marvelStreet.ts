@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 type Pen = ReturnType<typeof posePen>
 const ink = '#100c24', light = '#fff8da', ice = '#96ecff'
@@ -121,6 +122,15 @@ function doberman(q: Pen, action: string, frame: number, hood: boolean) {
     line(claret, x-4,y, x+3,y+1, x+6,y-2)
   }
   line(ice, 98,30, 104,38, 106,44)
+  // Rain gathers at the seam, then rolls down the outside of the cowl.
+  const bead = track(i, [0, 0], [8, 2], [16, 18], [24, 39]) + track(f, [0, 0], [7, 6], [12, 39])
+  if (bead > 0 && bead < 39) {
+    const y = 39 + bead, x = track(bead, [0, 48], [14, 42], [30, 43], [39, 47])
+    line('#9a6282', x, y - 4, x, y)
+    box(ice, x, y, 1, 2)
+  }
+  line('#ffae81', 48, 38, 55, 33, 63, 30)
+  line('#bd3b5b', 47, 42, 60, 37, 68, 38)
 }
 
 export function drawDaredevilFace(p: PortraitPixels, action: string, frame: number) {
@@ -256,6 +266,20 @@ export function drawDaredevil(p: PortraitPixels, action: string, frame: number) 
     const x = (j*53)%148, y = (j*113+Math.round(320*frame/end))%160
     line('#709fc7', x,y, x-2,y+7)
   }
+  spill(p, 0xff2147, 128, 37, 29, 57, .64)
+  spill(p, 0x117fff, 24, 42, 39, 66, .42)
+  // Two echoes arrive from outside the card just as his ear turns.
+  if (action === 'signature') {
+    for (const delay of [0, 5]) {
+      const radius = 6 + 4 * (frame - delay)
+      if (radius < 9 || radius > 87) continue
+      const arc = []
+      for (let a = -.74; a < 1.1; a += .1) {
+        arc.push(151 - Math.cos(a) * radius, 35 + Math.sin(a) * radius)
+      }
+      line(radius < 54 ? '#fc667e' : '#98396c', ...arc)
+    }
+  }
   drawDaredevilCharacter(p, action, frame)
 }
 
@@ -355,6 +379,17 @@ function rottweiler(q: Pen, action: string, frame: number) {
     line('#b2857a', 71,95, 72,93)
   }
   line(coral, 118,85, 110,94, 102,100)
+  line(mist, 31, 48, 36, 39, 42, 35)
+  line('#609099', 32, 43, 38, 35, 51, 29)
+  line('#98525a', 99, 34, 107, 40, 111, 47)
+  line(steel, 60, 38, 68, 40, 81, 38)
+  line(charcoal, 65, 43, 72, 44, 78, 42)
+  // His eyes catch the flash before the smoke lifts.
+  if (f >= 19 && f < 20.5 || f >= 23.5 && f < 25) {
+    const x = f < 22 ? 48 : 95
+    line(light, x - 3, 59, x + 1, 58, x + 3, 59)
+    line(honey, x - 2, 62, x + 2, 61)
+  }
   for (const t of [19,23.5]) {
     if (f < t || f > t+1.5) continue
     const x = (n: number) => t === 19 ? n : 143-n
@@ -583,7 +618,14 @@ export function drawPunisher(p: PortraitPixels, action: string, frame: number) {
     box(ink, 0,y, 144,6)
     box('#65c8a5', 0,y+5, 103,1)
   }
+  spill(p, 0x10b998, 23, 16, 71, 85, .41)
   drawPunisherCharacter(p, action, frame)
+  if (action === 'signature') {
+    for (const [shot, x] of [[38, 25], [47, 118]]) {
+      const heat = track(frame - shot, [-1, 0], [0, .93], [2, .65], [5, .2], [9, 0])
+      spill(p, 0xff7617, x, 96, 58, 49, heat)
+    }
+  }
 }
 
 const wine = '#581841', rose = '#cf6073', blush = '#ff9f95', vanilla = '#ffdfa9'
@@ -658,6 +700,11 @@ function devon(q: Pen, action: string, frame: number, masked: boolean) {
     box(light, c-5,y-5, 5,4)
     box(light, c-4,y-6, 3,6)
     box('#ffefd8', c+4,y+2, 2,2)
+    if (!l && wink > .7) {
+      // The little heart in his eye appears a beat before his gloves meet.
+      poly('#ff6689', c - 3, y, c - 2, y - 2, c, y - 1, c + 2, y - 2, c + 3, y, c, y + 3)
+      box(light, c - 2, y - 1, 2)
+    }
     line(light, c+2,y+h-2, c+6,y+h-5)
     if (l) poly(ink, x-17,y-h-4, x+15,y-h, x+17,y-h+4, x-2,y-h+2, x-14,y-h+1)
     line(rose, x-10,y+h+2, x-2,y+h+4, x+7,y+h+3)
@@ -790,11 +837,21 @@ export function drawDeadpool(p: PortraitPixels, action: string, frame: number) {
   for (let j = 0; j < 9; j++) {
     oval('#ff825a', 6+j*17,39-j*5, 5)
     oval('#fff093', 6+j*17,39-j*5, 3)
+    spill(p, 0xff864e, 6+j*17, 39-j*5, 16, 16, .43)
   }
   drawDeadpoolCharacter(p, action, frame)
-  if (action === 'signature' && frame >= 34 && frame <= 48) {
-    const y = 85-(frame-34)*1.5
-    poly('#ff6281', 13,y, 5,y-8, 6,y-13, 10,y-14, 13,y-11, 17,y-14, 21,y-12, 21,y-8)
-    line(light, 7,y-10, 8,y-12, 10,y-12)
+  if (action !== 'signature') return
+  const beat = track(frame, [32, 0], [36, .66], [39, .31], [43, .64], [50, 0])
+  spill(p, 0xff246f, 72, 120, 37, 29, beat)
+  const q = posePen(p)
+  for (const [start, x, side] of [[32, 25, -1], [38, 116, 1]]) {
+    const age = frame - start
+    if (age <= 0 || age >= 22) continue
+    const size = track(age, [0, 0], [5, 1.1], [9, .91], [15, 1], [22, 0])
+    const float = joint(0, 0, side * size * .21, x + side * Math.sin(age * .12) * 10, 97 - age * 1.85)
+    q.layer((u, v) => float(u * size, v * size))
+    q.poly('#ff4779', 0, 7, -8, -1, -7, -6, -3, -7, 0, -4, 4, -7, 8, -5, 8, -1)
+    q.poly('#ff95af', 0, 4, -6, -2, -4, -5, 0, -2, 4, -5, 5, -2)
+    if (size > .55) q.line(light, -6, -3, -5, -5, -3, -5)
   }
 }

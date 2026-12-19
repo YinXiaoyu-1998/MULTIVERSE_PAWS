@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#110e24', slate = '#37324a', steel = '#72709a', ice = '#91e1ff'
 const wine = '#5b2336', brick = '#ad4840', rust = '#de703e', tan = '#ffa958'
@@ -143,10 +144,20 @@ function logan(p: PortraitPixels, action: string, frame: number, suited: boolean
   for (const x of [34,40,68,74]) box(brick,x,78,2)
   box(brick,37,81)
   box(brick,71,81)
-  line(honey,31,79,17,75,5,74)
-  line(cream,32,82,14,82,3,84)
-  line(honey,77,80,100,77,118,78)
-  line(cream,74,83,95,84,110,88)
+  const bristle = track(f, [0, 0], [6, 2], [10, -5], [13, 3], [16, -1], [21, 1], [28, 0])
+    + track(t, [0, 0], [6, -2], [12, 0], [24, 1], [34, -2], [45, 0])
+  line(honey, 31, 79, 17, 75, 5, 74 + bristle)
+  line(cream, 32, 82, 14, 82 + bristle * .5, 3, 84 + bristle)
+  line(honey, 77, 80, 100, 77, 118, 78 + bristle)
+  line(cream, 74, 83, 95, 84, 110, 88 + bristle)
+  line(ice, 112, 75, 123, 81, 116, 81)
+  line(sky, 108, 85, 118, 89, 108, 89)
+  line(tan, 88, 95, 99, 92, 93, 96)
+  line(cream, 47, 70, 51, 68, 55, 69)
+  if (launch > .42) {
+    line(wine, 46, 50, 52, 54, 55, 59)
+    line(brick, 59, 55, 63, 49, 69, 45)
+  }
   if (!suited) return
 
   // The elbow swings first. The wrist straightens just before the blades break free.
@@ -214,6 +225,10 @@ function logan(p: PortraitPixels, action: string, frame: number, suited: boolean
     line(white,u-2,tip+15,edge,tip,u+2,tip+11)
     line(ice,u+2,tip+15,u+2,-1)
     if (length>31) poly('#454574',u+1,-6,u+1,tip+19,u+2,tip+15,u+2,-13)
+    // A warm reflection climbs the metal just behind the cold leading edge.
+    const band = (tip + 9) * track(f - i * .64, [0, .1], [9, .1], [16, 1], [24, .1])
+    line('#ffae65', u + 1, band, u + 3, band - 4)
+    line('#ffe792', u + 1, band - 1, u + 3, band - 5)
     const flash = (tip+12)*shine
     line(white,u-2,flash,u+2,flash-5)
     line('#96d8f7',u-3,5,u,7,u+3,5)
@@ -245,5 +260,6 @@ export function drawWolverine(p: PortraitPixels, action: string, frame: number) 
     box(honey,x,y,2,2)
     line(tan,x-3,y+5,x-1,y+3)
   }
+  spill(p, 0xff8e26, 98, 48, 88, 60, .52)
   drawWolverineCharacter(p,action,frame)
 }

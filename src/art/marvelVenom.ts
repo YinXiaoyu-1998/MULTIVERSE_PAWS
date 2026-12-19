@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#08081d', navy = '#161537', indigo = '#272653', blue = '#24488b'
 const lilac = '#97659c', pink = '#ff6596', cyan = '#37dcff', ice = '#c1faff'
@@ -55,6 +56,10 @@ function tongue(q: Pen, extension: number, curl: number, jaw: number, ripple: nu
   if (extension>0.5) {
     const [u,v] = path[16]
     line('#ffadab',u-2,v-3,u+1,v-3)
+    // The wet highlight runs around the bend, following the tongue's tangent.
+    const k = Math.round(13 + 6 * curl)
+    const [a, b] = path[k], [c, d] = path[k + 2]
+    line('#ffd4db', a, b - 2, c, d - 2)
   }
 }
 
@@ -94,6 +99,12 @@ function brock(p: PortraitPixels, action: string, frame: number, suit: boolean) 
     line(indigo,31,143,41,137,65,142,53,136)
     line(lilac,123,108,130,115,126,112,135,123)
     poly(white,71,144,83,141,92,147,88,163,76,161)
+    const slide = track(t, [0, 0], [14, 6], [33, -4], [49, 0]) + 9 * arch
+    poly(blue, 1, 116, 11, 104, 21, 106, 11, 107, 5, 115)
+    line(cyan, 2, 114, 9, 107, 15, 106)
+    line(smoke, 7, 140 + slide, 15, 132 + slide, 28, 128 + slide)
+    line(ice, 10, 137 + slide, 15, 132 + slide)
+    line(lilac, 130, 135, 137, 142, 142, 154)
     // Loose tendril curls back towards the throat.
     const sweep = track(f,[0,0],[7,0.13],[13,-0.22],[18,0.24],[26,0.04],[33,-0.11],[39,0])
     layer(joint(12,112,sweep+breath*0.028))
@@ -116,6 +127,11 @@ function brock(p: PortraitPixels, action: string, frame: number, suit: boolean) 
   poly(blue,34,45,47,31,65,25,77,26,88,31,74,29,54,35,65,34,48,40)
   line(cyan,39,30,56,23,74,23,86,27)
   line(pink,86,27,96,34,106,48,113,60)
+  const gleam = Math.round(8 * lunge - 4 * sniff)
+  poly('#3965ae', 48 + gleam, 33, 58 + gleam, 27, 73 + gleam, 28, 67 + gleam, 30, 59 + gleam, 30)
+  line(ice, 52 + gleam, 31, 61 + gleam, 27, 66 + gleam, 27)
+  line(lilac, 84, 34, 95, 39, 98, 43)
+  line(pink, 89, 35, 93, 37)
   // Near ear, including the reflected pink from the sign across the street.
   poly(ink,24,68,15,50,12+ear,20,14+ear,9,20+ear,11,36,30,48,44,38,65)
   poly(indigo,26,60,18,45,14+ear,19,16+ear,12,23+ear,17,40,42,39,54)
@@ -246,9 +262,14 @@ export function drawVenom(p: PortraitPixels, action: string, frame: number) {
     oval('#f45e9a',136,y+20,10)
     oval('#ffacaa',136,y+20,6)
   }
+  const phase = frame / (action === 'signature' ? 79 : 49)
   for(const [x,y] of [[4,5],[24,3],[39,17],[56,3],[91,22],[114,3],[122,39],[136,58],[5,79],[21,53],[136,88]]) {
-    line('#7ecde4',x,y,x-4,y+13)
-    box(ice,x-6,y+17)
+    const v = (y + Math.round(phase * 360)) % 180 - 19
+    const u = x + Math.round((y - v) * .23)
+    line('#7ecde4', u, v, u - 4, v + 13)
+    box(ice, u - 6, v + 17)
   }
+  spill(p, 0x008eff, 22, 45, 52, 88, .44)
+  for (const y of [32, 80, 128]) spill(p, 0xf72196, 137, y, 41, 35, .6)
   drawVenomCharacter(p,action,frame)
 }

@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#100e23',
   tar = '#10212a',
@@ -33,7 +34,9 @@ function pose(action: string, frame: number) {
   const x = round(track(t, [0,110], [3,104], [8,119], [11,118], [15,101], [18,101], [23,111], [28,116], [33,110]))
   const y = round(track(t, [0,111], [3,118], [9.5,42], [11,40]) + 78*drop*drop
     + track(t, [0,0], [18,0], [24,-19], [28,-4], [33,-7]))
-  return { breath, tense, lower, jaw, twitch, gaze, squint, x, y, t }
+  const snort = track(i, [0, 0], [5, .4], [8, .2], [13, 1], [20, 0], [27, .54], [36, 0])
+    + track(t, [0, 0], [5, 1], [11, .42], [16, 1], [21, .35], [28, 0])
+  return { breath, tense, lower, jaw, twitch, gaze, squint, x, y, t, snort }
 }
 type State = ReturnType<typeof pose>
 
@@ -173,6 +176,16 @@ function corso(q: ReturnType<typeof posePen>, s: State) {
   line(leaf, 90, 68, 95, 76, 93, 84)
   line(mint, 96, 65, 101, 74, 98, 87, 91, 95)
   line('#40c793', 93, 90, 84, 99, 74, 103 + jaw)
+  line('#71e56b', 16, 73, 19, 84, 24, 89)
+  line('#10a990', 23, 94, 33, 102 + jaw, 41, 104 + jaw)
+  line('#88faaa', 93, 86, 90, 92, 85, 96)
+  // The short muzzle creases just before he bares his teeth.
+  if (jaw > 2) {
+    line(tar, 22, 75, 27, 72, 35, 72)
+    line(lime, 25, 74, 31, 72)
+    line(tar, 61, 71, 71, 70, 80, 75)
+    line(lime, 64, 72, 70, 71, 77, 74)
+  }
   for (const [x, y] of [
     [23, 80],
     [27, 76],
@@ -189,6 +202,12 @@ function corso(q: ReturnType<typeof posePen>, s: State) {
   line(mint, 35, 68, 42, 66, 49, 66)
   box(ice, 37, 67, 4)
   line('#485074', 55, 76, 60, 71)
+  const flare = round(2 * s.snort)
+  for (const side of [-1, 1]) {
+    const cx = 46 + side * (9 + flare)
+    oval('#070923', cx, 73, 2 + flare, 1 + flare)
+    line('#353959', cx - 2, 75 + flare, cx, 76 + flare, cx + 2, 75 + flare)
+  }
   line(bottle, 40, 62, 47, 60, 54, 62)
   line(glow, 39, 64, 46, 62, 50, 63)
   line(leaf, 17, 69, 19, 66, 21, 66)
@@ -278,7 +297,10 @@ export function drawHulkCharacter(p: PortraitPixels, action: string, frame: numb
   poly(bruise, -2, 140, 10, 147, 29, 151, 23, 152, 32, 160, 11, 153, 0, 154)
   line('#9861aa', 0, 141, 16, 147, 21, 147)
   line(pine, 0, 125, 17, 131, 38, 135)
-  line(leaf, 10, 122, 24, 127, 37, 129)
+  const swell = round(s.snort * 4)
+  poly('#25833d', 0, 110 - swell, 10, 107 - swell, 24, 114, 20, 114, 35, 122, 20, 120, 8, 115 - swell)
+  line('#65b432', 0, 110 - swell, 8, 107 - swell, 17, 111 - swell)
+  line(leaf, 10, 122 - swell, 24, 127 - swell, 37, 129)
   // Back deltoid rolls upwards before the near fist leaves the concrete.
   const arm = round(tense * 19 + track(t,[0,0],[11,1],[14,2],[16,-7],[18,2],[23,0]))
   poly(ink, 77, 98, 83, 75 - arm, 104, 62 - arm, 124, 66 - arm, 144, 87 - arm, 161, 130, 126, 145, 104, 133, 93, 110)
@@ -398,8 +420,22 @@ export function drawHulk(p: PortraitPixels, action: string, frame: number) {
     line('#76a6a2', x - 2, y + 11, x + 16, y + 16, x + 21, y + 6)
     line('#3193a1', x + 5, y - 5, x + 13, y + 1)
   }
+  spill(p, 0x2bf9de, 86, 25, 75, 52, .56)
   drawHulkCharacter(p, action, frame)
+  // Concrete chips jump together, then settle separately after the shock.
   const impact = t >= 15 && t < 27
+  if (impact) {
+    const shock = t - 15
+    for (const [x, delay, speed] of [[17, 1, 4], [37, .5, 6], [53, 0, 4], [127, 0, 7]]) {
+      const age = shock - delay
+      const lift = round(Math.max(0, speed * age - age * age))
+      if (!lift) continue
+      const u = x + (x > 100 ? 1 : -1) * round(lift * .6)
+      const y = 148 - lift
+      poly(ink, u - 4, y, u - 2, y - 5, u + 4, y - 4, u + 5, y, u, y + 2)
+      line(mint, u - 3, y - 2, u - 1, y - 5, u + 3, y - 4)
+    }
+  }
   poly(tar, -1, 151, 30, 145, 54, 150, 74, 141, 116, 141, 144, 149, 144, 162, 0, 162)
   poly('#335264', -1, 152, 30, 146, 49, 152, 59, 152, 65, 146, 86, 143, 116, 144, 144, 152, 125, 160, 91, 156, 74, 162, 52, 155, 27, 154)
   line('#669898', 11, 149, 28, 146, 48, 152, 62, 150, 69, 145, 90, 143)
@@ -412,6 +448,7 @@ export function drawHulk(p: PortraitPixels, action: string, frame: number) {
   }
   if (impact) {
     const f = t - 15
+    spill(p, 0x6dffbc, 95, 141, 68, 39, .78 * Math.max(0, 1 - f / 4))
     const crack=f<4?ink:f<7?tar:'#335264'
     poly(crack, 57, 152, 80, 140, 109, 141, 123, 147, 103, 150, 96, 161, 92, 152, 79, 149)
     const spread = Math.min(1,f/2)

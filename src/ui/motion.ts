@@ -3,6 +3,7 @@ import { useSyncExternalStore, type CSSProperties } from 'react'
 // Timings shared by CSS, WAAPI, audio cues and interaction locks. Durations in ms, tap tolerance in CSS pixels.
 export const motion = {
   tapSlop: 8,
+  portrait: { signatureFps: 24 },
   binder: {
     turn: 520,
     pan: 305,

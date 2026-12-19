@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Frame, Image, Maximize2, Play, Square, X, Zap } from 'lucide-react'
-import { RoundButton, TraitFrame } from './ui'
+import { motion, RoundButton, TraitFrame } from './ui'
 import { portraitHeight, portraitPixels, portraitWidth } from './art/portraitPixels'
 import { portraitSeries, type StudyCard } from './art/portraits'
 import type { FrameChoice } from './previewCards'
@@ -37,9 +37,11 @@ export function PortraitArtwork({ card, playback = idlePlayback, reduced, decora
       const performing = elapsed < duration
       const clip = performing ? signature : idle
       const localTime = performing ? elapsed : elapsed - duration
-      const frame = reduced || pose === 'still'
-        ? clip.still
-        : Math.floor(localTime * clip.fps / 1000) % clip.frames
+      // Sample the joints between authored poses, never blend the rasterized frames.
+      const rate = performing ? motion.portrait.signatureFps : idle.fps
+      const tick = Math.floor(localTime * rate / 1000)
+      const sample = performing ? Math.min(signature.frames - 1, tick * signature.fps / rate) : tick % idle.frames
+      const frame = reduced || pose === 'still' ? clip.still : sample
       // Idle restarts at zero even if the display skipped the end of a gesture.
       const step = performing ? frame : frame + signature.frames
       if (step === previous) return
