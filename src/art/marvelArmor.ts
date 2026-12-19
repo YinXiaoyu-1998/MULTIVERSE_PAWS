@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const round = Math.round
 
@@ -178,6 +179,10 @@ function labrador(q: Pen, pose: ReturnType<typeof capPose>) {
   poly(peach,106,44,114,45,122,54,125,66,119,57)
   line(ice,110,38,118,42,125,53,130,68,129,76)
   line('#ff7152',100,93,107,94,116,90)
+  poly('#ca6039', 103, 58, 113, 79, 115, 84, 108, 80, 102, 74)
+  line('#ff9560', 113, 59, 118, 72, 118, 77)
+  line(coffee, 99, 71, 101, 83, 105, 89)
+  if (flare > .1) line(flare > .55 ? cream : amber, 104, 91, 112, 90, 118, 86)
 }
 
 export function drawCapFace(p: PortraitPixels, action: string, frame: number) {
@@ -231,6 +236,15 @@ export function drawCapCharacter(p: PortraitPixels, action: string, frame: numbe
   }
   layer()
   const [x,y] = shield
+  const rain = frame / (action === 'idle' ? 46 : 87)
+  // A drop gathers under the wing, then follows the temple seam.
+  const drip = Math.round(track(rain, [0, 0], [.32, 0], [.43, 3], [.61, 15], [.69, 20]))
+  if (drip > 0 && drip < 20) {
+    layer(head)
+    line(ice, 90, 50 + drip, 89, 52 + drip)
+    oval(white, 89, 52 + drip, 1)
+    layer()
+  }
   const back = round((r-face)*0.5)
   // Foreshortening exposes the rolled steel lip on the outside of the arc.
   if (back>0) {
@@ -246,7 +260,7 @@ export function drawCapCharacter(p: PortraitPixels, action: string, frame: numbe
   for (const [inset,c,glint] of rings) {
     const radius = r-inset, rx=round(radius*face/r)
     oval(c,x,y,rx,radius+2)
-    const angle = -2.38+brace*0.56+turn
+    const angle = -2.38 + brace * .56 + turn + (action === 'idle' ? .12 * Math.sin(2 * Math.PI * rain) : 0)
     const at = (a: number): [number,number] => [x+(rx-1)*Math.cos(a),y+(radius+1)*Math.sin(a)]
     poly(glint,x,y,...at(angle-0.36),...at(angle-0.16),...at(angle+0.01))
     poly(glint,x,y,...at(angle+0.09),...at(angle+0.16))
@@ -268,6 +282,7 @@ export function drawCapCharacter(p: PortraitPixels, action: string, frame: numbe
   line(white,...rim(-2.38+roll),...rim(-2.23+roll))
   if (bullet) {
     const [u,v] = bullet.target
+    spill(p, 0xff8624, bullet.cx, bullet.cy, 24, 22, .64 * flare)
     paintRicochet(q,bullet,x+round(u*face),y+round(v*r))
   }
 }
@@ -325,10 +340,13 @@ export function drawCap(p: PortraitPixels, action: string, frame: number) {
     for(let n=0;n<7;n++) p.box(silver,x+4,y+4+7*n,2,4)
   }
   p.box(navy,0,99,144,61)
+  const phase = frame / (action === 'idle' ? 46 : 87)
   for (let n=0;n<32;n++) {
-    const x=n*37%150,y=(n*29+7)%137
-    p.line(ice,x,y,x-5,y+9)
+    const y = (n * 29 + 7 + round(phase * (n % 2 ? 170 : 340))) % 170 - 10
+    const x = (n * 37 + 170 - round(y * .5)) % 170
+    p.line(n % 2 ? silver : ice, x, y, x - 5, y + 9)
   }
+  spill(p, 0xc5eeff, 49, 23, 83, 63, .45)
   drawCapCharacter(p,action,frame)
 }
 
@@ -439,6 +457,12 @@ function retriever(q: Pen, pose: ReturnType<typeof thorPose>) {
   line(amber,48,85,44,93,38,98)
   line(copper,37,77,31,81,27,87)
   line(cream,23,65,30,61,33,57)
+  // Free strands keep travelling after the hammer kicks back.
+  const curl = gust * 12
+  line(wheat, 40, 66, 26 - curl, 78, 17 - curl, 78, 10 - curl, 75)
+  line(lemon, 42, 66, 31 - curl, 75, 24 - curl, 76)
+  line(copper, 49, 83, 40 - curl, 95, 30 - curl, 99, 21 - curl, 98)
+  line(ice, 25, 83, 15 - curl, 86, 9 - curl, 85)
   if (strike) {
     poly(ice,37,49,26,63,33,60,41,51,37,62,49,48,51,41)
     line(white,17,66,26,60,35,49)
@@ -589,6 +613,10 @@ export function drawThorCharacter(p: PortraitPixels, action: string, frame: numb
   line(steel,-20,-29,9,-29,12,-32)
   line(silver,2,-30,9,-30,12,-33)
   line(ice,-15,-43,-13,-41,-11,-43)
+  const rune = flash > .3 ? white : denim
+  line(rune, -19, -38, -16, -34, -13, -38, -16, -41, -16, -32)
+  line(rune, 3, -34, 6, -39, 9, -34, 6, -31, 6, -40)
+  line(ice, 16, -40, 19, -39, 19, -33, 16, -31)
   if (flash>0) {
     poly(ice,-12*flash,-45,7*flash,-45,-15*flash,-40)
     line(white,-21*flash,-43,-11*flash,-46,9*flash,-46,15*flash,-42)
@@ -597,6 +625,8 @@ export function drawThorCharacter(p: PortraitPixels, action: string, frame: numb
     line(white,-5,-42,-8,-36,-6,-36,-10,-29)
     line(cyan,-22,-40,-17,-38,-20,-34,-18,-31)
   }
+  const [hx, hy] = hammer(x, y - 43)
+  spill(p, 0x2eeaff, hx, hy, 39, 23, flash * .65)
   // Four fingers wrap from the far side across the shaft, with staggered
   // bent tips. The opposing thumb folds down over the first two fingers.
   for (const [v,left,right] of [[11,-12,4],[5,-15,7],[-2,-16,8],[-9,-15,8]]) {
@@ -629,6 +659,10 @@ export function drawThor(p: PortraitPixels, action: string, frame: number) {
   p.poly(navy,0,87,35,71,83,105,119,85,143,79,143,160,0,160)
   p.line(ice,140,0,131,18,134,17,125,33,128,34,113,56)
   p.line(cyan,7,4,3,19,9,15,1,46)
+  const phase = frame / (action === 'idle' ? 52 : 69)
+  const storm = .35 + .15 * Math.sin(phase * 4 * Math.PI)
+  spill(p, 0x3f9aff, 125, 22, 58, 48, storm)
+  spill(p, 0x5fdfff, 26, 19, 64, 68, storm + flash * .6)
   drawThorCharacter(p,action,frame)
   if (strike) {
     const [u,v]=hammer(x,y-46).map(round)

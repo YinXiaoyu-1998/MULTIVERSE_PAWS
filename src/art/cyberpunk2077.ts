@@ -1,6 +1,7 @@
 // Rain at shoulder height. The lit edge of each character faces a different street.
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 import { random } from '../ui/random'
 
 type Pen = ReturnType<typeof posePen>
@@ -54,6 +55,9 @@ function lights(p: PortraitPixels, scene: number, t: number) {
     oval(warm ? sun : colors[4], x, y, size)
     box(warm ? peach : strips[1], x - 1, y - 1, 2, 2)
   }
+  const neon = [0x008aff, 0xff2848, 0x00e5bd][scene]
+  spill(p, neon, 9, 53, 28, 86, .36 + .12 * wave(t))
+  spill(p, neon, 129, 64, 38, 84, .47 - .1 * wave(t))
   for (let i = 0; i < 63; i++) {
     const y = Math.floor((rand() * 180 + (1 + (i % 2)) * 180 * t) % 180) - 14
     const x = pick(184) - Math.round(y * 0.22)
@@ -141,6 +145,10 @@ function catEye(q: Pen, x: number, y: number, lid: number, look: number, iris: s
   box(white, cx - 4, y - 4, 4, 3)
   box(white, cx - 3, y - 5, 2, 5)
   box(white, cx - 5, y - 3)
+  if (h >= 6) {
+    line('#ffde63', cx - 3, y + 3, cx, y + 4, cx + 4, y + 2)
+    box(cyan, cx + 4, y - 4, 1, 3)
+  }
   line(white, cx + 3, y + h - 3, cx + 5, y + h - 5)
   box(ice, cx + 7, y - 2, 2)
 }
@@ -232,13 +240,22 @@ export function drawVCharacter(p: PortraitPixels, action: string, frame: number)
   line(peach, 41, 41, 54, 34, 64, 32)
   line(coral, 22, 61, 28, 43, 37, 35, 47, 31, 62, 28, 76, 30)
   line(coral, 17, 82, 13, 89, 3, 94)
-  line(rose, 52, 55, 49, 66, 40, 78)
+  const wisp = 7 * wave(t * 2) + track(f, [0, 0], [7, -4], [13, 4], [21, -6], [27, 0])
+  line(rose, 52, 55, 49, 66, 40 + wisp * .45, 78, 30 + wisp, 83)
+  line('#ff7992', 36, 62, 26, 76, 23 + wisp, 83, 10 + wisp, 90)
+  line(peach, 34, 52, 31, 57, 30, 60)
+  line(coral, 56, 47, 47, 61, 39 + wisp * .3, 66)
   line(sun, 30, 50, 25, 65, 20, 72)
   q.layer(head)
   poly(plum, 60, 40, 77, 32, 92, 38, 98, 48, 86, 44, 91, 52, 76, 44, 59, 46, 46, 56)
   line(rose, 59, 42, 77, 35, 89, 38, 95, 44)
   line(coral, 63, 39, 77, 34, 84, 35)
   line(cyan, 44, 105, 50, 108, 57, 107)
+  line(pool, 92, 90, 103, 86, 100, 89, 109, 85)
+  line('#ff7190', 107, 69, 114, 75, 109, 74)
+  const [socketX, socketY] = head(ex + 12, 79)
+  spill(p, 0x13cfff, socketX, socketY, 14, 11, .12 + .48 * turn)
+  spill(p, 0x008dff, 75, 117 - 6 * shoulder, 53, 19, .23 + .15 * turn)
 }
 
 export function drawV(p: PortraitPixels, action: string, frame: number) {
@@ -295,6 +312,11 @@ function shades(q: Pen, drop: number, gleam: number) {
     poly(rose, hit - 4, y + 9, hit + 3, y - 1, hit + 9, y - 2, hit + 1, y + 9)
     line(coral, x + 5, y + 11, x + w - 3, y + 7)
     line(sun, hit + 1, y + 7, hit + 7, y - 1)
+    line('#ffaa97', hit + 4, y + 3, hit + 7, y - 1)
+    line('#cb3972', hit + 6, y + 7, hit + 12, y - 1)
+    box(ice, x + 7, y + 6, 1, 4)
+    box(pool, x + 9, y + 4, 2, 5)
+    box(cyan, x + 11, y + 6, 1, 2)
     for (let i = 0; i < w - 12; i += 4) box(i % 3 ? wine : ink, x + 7 + i, y + 13 - i / 5, 3, 4 + i % 5)
     line(rim, x - 2, y, x + 6, y - 4, x + w - 5, y - 5, x + w + 2, y - 2)
     line('#df5472', x + 7, y + h - 4, x + 13, y + h, x + w - 10, y + h - 1)
@@ -383,11 +405,18 @@ export function drawJohnnyCharacter(p: PortraitPixels, action: string, frame: nu
   line('#6e3670', 35,55, 29,77, 31,91, 40+hair,105)
   line(cyan, 18,63, 15,81, 9+hair,94)
   line(pool, 22,84, 21+hair,95, 14+hair,107)
+  poly('#492547', 26, 68, 29, 79, 34 + hair, 94, 41 + hair, 101, 32 + hair, 95, 30 + hair, 91)
+  line('#944367', 35, 77, 38, 87, 47 + hair, 96, 52 + hair, 103)
+  line('#b74b64', 32, 50, 44, 38, 53, 34)
+  line('#fc5874', 38, 41, 43, 37, 50, 34)
+  line(deep, 18, 74, 14 + hair, 91, 6 + hair, 100)
   poly(ink, 64,25, 90,18, 101,22, 112,36, 106,34, 116,50, 95,37, 83,29, 69,37, 55,51, 59,40, 45,50)
   line(coral, 78,24, 93,20, 101,24, 111,36)
   line('#773252', 90,27, 99,31, 106,40)
   shades(q, drop, 0.5 + 0.32 * wave(t) + 0.12 * shift)
   const [x,y] = head(39, 57 + drop * 15)
+  const [lx, ly] = head(57, 57 + drop * 15)
+  spill(p, 0xff2165, lx, ly, 22, 14, .16 + drop * .21)
   // The elbow swings out before the finger touches the rim.
   const arc = Math.max(0, reach * (1 - reach))
   chromeHand(q, 38 + (x - 38) * reach - 45 * arc, 136 + b + (y - 136 - b) * reach, 0.56 - reach * 0.36)
@@ -550,7 +579,12 @@ export function drawJudyCharacter(p: PortraitPixels, action: string, frame: numb
   oval(mint, 33,68,6,9)
   oval(teal, 33,68,5,7)
   oval(night, 33,68,4,6)
-  box(pink,32,64,2,6)
+  const beat = wave(3 * t)
+  box(pink, 32, 64, 2, 6)
+  box(ice, 30, 68 - 2 * beat, 1, 3 + 2 * beat)
+  box(ice, 35, 66 + 2 * beat, 1, 4 - 2 * beat)
+  const [monitorX, monitorY] = head(33, 68)
+  spill(p, 0x08efc9, monitorX, monitorY, 18, 21, .2 + beat * .12 + .18 * dial)
   box(light,27,61,2,4)
   line(ink, 34,84, 37,92, 45,95, 53,96)
   box(ice,53,95,3,2)
@@ -573,6 +607,14 @@ export function drawJudyCharacter(p: PortraitPixels, action: string, frame: numb
   q.layer()
   const handX = 88 + Math.round(press*7 - scrub*24)
   const handY = 129 + Math.round((1 - press) * (b + dial * 5) - 7 * press + 6 * scrub)
+  const [eyeX, eyeY] = head(69 + look, 70)
+  if (lid < .5 && dial > .3) {
+    q.layer(head)
+    for (let k = 0; k < 4; k++) box(ice, 65 + k * 2 + look, 72, 1, 1 + Math.round(1 + wave(3 * t + k / 4)))
+    q.layer()
+  }
+  spill(p, 0x10edda, eyeX, eyeY + 25, 35, 31, .34 * dial)
+  spill(p, 0x0edaff, 96 - 24 * scrub, 120, 45, 37, .14 + .28 * dial)
   playback(q, 96 - 24 * scrub, 122 + 6 * scrub, dial, t)
   judyHand(q,handX,handY,press)
 }

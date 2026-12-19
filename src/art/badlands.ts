@@ -1,4 +1,5 @@
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 import type { PortraitPixels } from './portraitPixels'
 
 type Pen = ReturnType<typeof posePen>
@@ -141,6 +142,10 @@ function eye(q: Pen, lid: number, look: number, brow: number) {
     box(white,cx-4,cy-3,4,3)
     box(cream,cx-5,cy-2,2,2)
     box(white,cx+5,cy+3,2,2)
+    if (h >= 5) {
+      line(sunlight, cx - 3, cy + 5, cx, cy + 6, cx + 3, cy + 5)
+      box(white, cx + 2, cy - 2, 2)
+    }
     line(ink,45,cy-h-1,52,cy-h+2,62,cy-h,72,cy-h+2,76,67)
   } else {
     poly(tan,44,63,59,61,73,64,77,70,64,76,51,72)
@@ -228,6 +233,9 @@ export function drawPanamCharacter(p: PortraitPixels, action: string, frame: num
   line(cream,78,29,85,22,88,23,88,37)
   headFur(q)
   eye(q,blink,look,2 * smile)
+  line(white, 84, 62, 90, 68, 100, 71)
+  line('#ffe796', 72, 50, 80, 55, 82, 59)
+  line('#ffca75', 48, 83, 57, 87, 66, 88)
   if (smile > 0.05) {
     poly(ink,73,89-4*smile,84,93,103,91,94,94+4*smile,85,95+3*smile)
     if (smile > 0.45) {
@@ -253,17 +261,20 @@ export function drawPanamCharacter(p: PortraitPixels, action: string, frame: num
   line(shadow,46,46,54,38,67,35,79,36)
   line('#e75949',74,34,83,36,89,41)
   line(amber,82,36,87,39)
-  ear(q,-0.29*gust+twitch,dx+4*dip,dy-4*dip)
+  const wind = Math.round(gust * 12)
+  const tail = Math.round(4 * Math.sin(6 * Math.PI * (f / 35 + i / 49)) * (.5 + gust))
+  poly(wine, 47, 31, 33, 25, 22 - wind, 18 + tail, 7 - wind, 19 + tail, 19 - wind, 13 + tail, 34, 21, 48, 27)
+  line(scarlet, 47, 28, 34, 22, 19 - wind, 14 + tail, 9 - wind, 18 + tail)
+  line(amber, 40, 25, 32, 21, 28, 19)
+  line(cream, 70, 11, 78, 14, 83, 20)
+  ear(q, -0.29 * gust + twitch, dx + 4 * dip, dy - 4 * dip)
   q.layer(head)
   // A loose curl catches the sun in front of her ear.
-  const wind = Math.round(gust * 12)
   poly(ink,58,40,48,45,40,56,38-wind,69,41-wind,78,38-wind,87,46-wind,79,43-wind,67,46,55,53,48)
   line('#ac4f4a',50,45,42,56,40-wind,68,43-wind,76)
   line(amber,49,47,44,53,42-wind,64)
   line(plum,66,38,78,44,85,50,88,58)
   line(scarlet,74,40,83,46,88,53)
-  line(ink,41,35,29-wind,38,21-wind,45,6-wind,48)
-  line(scarlet,42,34,24-wind,36,15-wind,41)
   wheel(q, 0.36*turn, 17 + 12*lean, 113 + breath + 5*lean)
 }
 
@@ -271,5 +282,8 @@ export function drawPanam(p: PortraitPixels, action: string, frame: number) {
   const active = action === 'signature'
   const t = frame / (active ? 35 : 49)
   highway(p,t,active ? track(frame,[0,0],[6,0],[13,1],[25,0.7],[35,0]) : 0)
+  spill(p, 0xff9632, 116, 63, 75, 58, .64)
   drawPanamCharacter(p,action,frame)
+  spill(p, 0xff8a26, 110, 65, 38, 36, .35)
+  spill(p, 0xffce66, 115, 64, 55, 3, .35 + .16 * Math.cos(t * 2 * Math.PI))
 }

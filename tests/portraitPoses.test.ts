@@ -2,8 +2,22 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkPoses } from '../.agents/skills/paws-character-artist/scripts/check-poses.mts'
 import { reviewSheet } from '../.agents/skills/paws-character-artist/scripts/review-poses.mts'
-import { portraitHeight, portraitWidth, type PortraitPixels } from '../src/art/portraitPixels'
+import { portraitHeight, portraitPixels, portraitWidth, type PortraitPixels } from '../src/art/portraitPixels'
+import { spill } from '../src/art/portraitLight'
 import { joint, posePen, track } from '../src/art/portraitPose'
+
+test('local light respects transparent layers, bright highlights and clipped canvas edges', () => {
+  const p = portraitPixels()
+  p.box('#112233', 0, 0, 6)
+  p.box('#ffffed', 0, 1)
+  const pixel = (x: number, y: number) => Array.from(p.data.slice(4 * (p.width * y + x), 4 * (p.width * y + x + 1)))
+  spill(p, 0xff0000, 0, 0, 4, 4, .75)
+  assert.ok(pixel(0, 0)[0] > pixel(2, 0)[0])
+  assert.deepEqual(pixel(2, 0).slice(1), [34, 51, 255])
+  assert.deepEqual(pixel(4, 0), [17, 34, 51, 255])
+  assert.deepEqual(pixel(0, 1), [255, 255, 237, 255])
+  assert.deepEqual(pixel(1, 1), [0, 0, 0, 0])
+})
 
 test('single frames can be inspected but cannot stand in for animated clips', () => {
   const draw = (p: PortraitPixels) =>

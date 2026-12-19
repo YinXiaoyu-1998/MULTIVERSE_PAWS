@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#0e0a20', black = '#090719', steel = '#33304d', blue = '#52648b'
 const red = '#ff2638', fire = '#ff693e', gold = '#ffbd73', bone = '#fff2bd'
@@ -23,6 +24,8 @@ export function drawSmasher(p: PortraitPixels, action: string, frame: number) {
     box('#ff7536', 0, y + 5, 144)
     for (let x = 2; x < 144; x += 16) box('#da2838', x, y + 3, 5)
   }
+  const flare = action === 'signature' ? track(frame, [0, 0], [6, 0], [10, 1], [19, .45], [24, 0]) : 0
+  spill(p, 0xff4916, 51, 48, 94, 50, .48 + flare * .45)
   drawSmasherCharacter(p, action, frame)
 }
 
@@ -33,7 +36,9 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
   const brace = round(track(t, [0, 0], [5, 6], [9, -6], [15, -5], [20, 2], [27, 0]) + track(i, [0, 0], [14, -2], [31, 0]))
   const y = round(track(t, [0, 0], [6, -6], [10, 8], [14, 6], [18, 8], [23, -1], [28, 0]) + track(i, [0, 0], [16, -1], [34, 0]))
   const gape = round(track(t, [0, 0], [5, 0], [8, 5], [11, 21], [14, 20], [16, 16], [18, 18], [21, 0]))
-  const lock = (t > 2 && t < 21) || (i > 29 && i < 34)
+  const charge = track(t, [0, 0], [2, 0], [6, .8], [10, 1], [15, .72], [18, .93], [24, 0])
+    + track(i, [0, 0], [11, .23], [22, 0], [27, 0], [31, .65], [38, 0])
+  const lock = charge > .45
   const heat = '#9f2038', shadow = '#40182f', copper = '#ab5147', skin = '#ec9870'
   const cheek = '#ffd197', rust = '#68263b'
   // The right missile bank sits behind the high collar.
@@ -66,8 +71,16 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
     poly('#1c1933', 23, 155, 32, 127, 52, 140, 72, 144, 72, 168)
     line(blue, 14, 150, 29, 120, 51, 134, 72, 140)
     line(frost, 23, 131, 29, 121, 37, 126)
+    // Shoulder bevels catch the furnace light. Heat travels out from the collar.
+    poly('#78304a', 2, 88, 14, 80, 20, 88, 13, 84)
+    line(gold, 6, 84, 13, 80, 15, 80)
+    line(blue, 18, 87, 22, 94, 21, 98)
+    line('#735173', 23, 112, 29, 120, 39, 126)
     for (let k = 0;k<3;k++) {
-      poly(lock?fire:heat, 32+6*k, 134+3*k, 35+6*k, 136+3*k, 31+6*k, 145+3*k, 28+6*k, 143+3*k)
+      const x = 32 + 6*k, h = 134 + 3*k
+      const hot = round(Math.max(0, charge * 12 - k * 2))
+      poly(hot > 6 ? fire : hot ? red : heat, x, h, x+3, h+2, x-1, h+11, x-4, h+9)
+      line(hot > 6 ? bone : hot ? gold : red, x+1, h+2, x+1-hot*.3, h+2+hot*.6)
     }
     poly(black, 7, 106, 15, 97, 23, 108, 17, 105, 11, 107)
     line(blue, 3, 109, 13, 97, 16, 97)
@@ -110,8 +123,9 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
     poly(heat, 37, 59, 44, 54, 61, 61, 54, 68, 43, 66)
     oval(red, 49, 61, 7, 6)
     oval(lock?gold:fire, 50, 61, 5)
-    oval(shadow, 50, 61, 3)
-    oval(lock?white:bone, 51, 61, 2)
+    const aim = round(track(i, [0, 0], [11, 0], [14, -3], [24, -3], [28, 0]))
+    oval(shadow, 50 + side * aim, 61, 3)
+    oval(lock?white:bone, 51 + side * aim, 61, 2)
     box(white, 46, 59, 2)
     poly(black, 38, 50, 46, 48, 64, 58, 65, 62, 53, 57, 41, 55)
     poly(skin, 36, 51, 42, 45, 56, 48, 66, 58, 49, 50, 42, 49)
@@ -121,6 +135,10 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
     poly(steel, 25, 53, 32, 50, 36, 62, 44, 70, 52, 72, 43, 97, 31, 88, 24, 70)
     poly(blue, 26, 53, 30, 52, 30, 68, 39, 75, 40, 81, 29, 74)
     line(frost, 26, 53, 30, 52, 30, 61)
+    poly('#778bad', 27, 65, 30, 69, 37, 75, 32, 73)
+    line(ink, 29, 68, 33, 72, 38, 73)
+    line(blue, 37, 64, 43, 70, 49, 72)
+    line(lock ? gold : red, 39, 65, 44, 69, 50, 70)
     line(red, 23, 61, 24, 72, 31, 88)
     oval(black, 34, 81, 5)
     oval(heat, 34, 81, 3)
@@ -137,6 +155,12 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
     poly(steel, 35, 87, 42, 86, 54, 101+gape, 72, 105+gape, 72, 115+gape, 52, 111+gape, 41, 101+gape)
     line(fire, 36, 89, 43, 99+gape, 54, 109+gape, 68, 112+gape)
     line(blue, 40, 87, 49, 99+gape, 57, 103+gape)
+    if (gape > 3) {
+      line(black, 38, 88, 42, 94 + gape, 49, 102 + gape)
+      line(frost, 39, 88, 43, 94 + gape)
+      line(blue, 40, 88, 44, 94 + gape)
+      line(red, 42, 90, 45, 93 + gape)
+    }
     poly(rust, 41, 75, 55, 64, 68, 60, 72, 64, 72, 86, 55, 91, 43, 86)
     poly(skin, 42, 75, 56, 68, 64, 66, 72, 76, 72, 81, 61, 84, 53, 88, 46, 84)
     poly(cheek, 43, 77, 53, 70, 59, 70, 63, 76, 55, 76, 48, 82)
@@ -168,6 +192,11 @@ export function drawSmasherCharacter(p: PortraitPixels, action: string, frame: n
   line(rust, 72, 75, 72, 82)
   box(black, 62, 71, 6, 4)
   box(black, 77, 71, 6, 4)
+  for (const x of [50, 94]) {
+    spill(p, 0xff2914, x, 61 + y, 21, 13, .24 + charge * .52)
+    spill(p, 0xff3010, x, 61 + y, 38, 3, charge * .66)
+    spill(p, 0xff3614, x === 50 ? 37 : 107, 142 + brace, 23, 17, charge * .48)
+  }
 }
 
 export function drawSongbird(p: PortraitPixels, action: string, frame: number) {
@@ -179,6 +208,10 @@ export function drawSongbird(p: PortraitPixels, action: string, frame: number) {
   oval('#757fcc', 90, 22, 13)
   oval('#182064', 95, 18, 14)
   for (let k = 0;k<33;k++) box('#aeb2ff', k*37%144, k*53%87)
+  // Thin bands of twilight through the towers.
+  p.poly('#ed8ca2', 84, 95, 118, 86, 142, 85, 136, 88, 114, 89)
+  p.poly('#9c73c9', 83, 76, 105, 74, 119, 71, 144, 71, 115, 75)
+  line('#ffd7ba', 89, 98, 116, 92, 127, 92)
   line('#798dd8', 88, 48, 144, 4)
   line('#d9d6fa', 90, 46, 106, 34)
   for (const x of [4, 120, 137]) {
@@ -195,6 +228,8 @@ export function drawSongbird(p: PortraitPixels, action: string, frame: number) {
     box('#542751', x, h, 15, 50)
     box('#ff6558', x+3, h+3, 9, 2)
   }
+  spill(p, 0x6b88ff, 86, 25, 32, 32, .48)
+  spill(p, 0xff9058, 109, 98, 61, 36, .39)
   drawSongbirdCharacter(p, action, frame)
 }
 
@@ -269,6 +304,11 @@ export function drawSongbirdCharacter(p: PortraitPixels, action: string, frame: 
     poly(ink, 58, 64, 64, 65, 71, 61, 79, 61, 83, 64, 74, 63, 65, 68)
     box(white, 73, 65, 3, 3)
     box(white, 79, 70, 2, 2)
+    if (t > 7 && t < 34) {
+      const glimmer = round(track(t, [7, 73], [13, 71], [24, 67], [34, 65]))
+      line(frost, 77, glimmer, 79, glimmer - 1, 81, glimmer)
+      box(mint, 78, glimmer + 1, 2)
+    }
     line(ivory, 69, 79, 75, 80, 81, 78)
   } else {
     poly(hair, 59, 70, 69, 74, 79, 73, 85, 69, 81, 74, 68, 76)
@@ -310,6 +350,11 @@ export function drawSongbirdCharacter(p: PortraitPixels, action: string, frame: 
   line(pink, 24, 73, 18+wind, 93, 8+wind, 106)
   line(rose, 53, 57, 50, 65, 48, 80, 51, 89)
   line(wine, 45, 70, 43, 83, 46, 93, 50+wind, 98)
+  const strand = track(i, [0, 0], [12, -5], [28, 2], [42, -7], [55, 0]) +
+    track(t, [0, 0], [16, 4], [31, -9], [40, 3], [45, 0])
+  line(wine, 30, 83, 22 + wind, 102, 12 + strand, 112, 4 + strand, 113)
+  line(rose, 26, 91, 21 + wind, 101, 13 + strand, 109)
+  line(blush, 62, 96, 55 + strand, 100, 45 + strand, 100)
   // A small projected swallow takes shape in scan lines and leaves the frame.
   if (t>=4&&t<=36) {
     const x = round(track(t, [4, 110], [10, 118], [18, 112], [25, 114], [31, 120], [36, 147]))
@@ -317,6 +362,7 @@ export function drawSongbirdCharacter(p: PortraitPixels, action: string, frame: 
     const wing = round(track(t, [4, 0], [10, -10], [13, 6], [16, -11], [19, 6], [23, -12], [26, -11], [29, 5], [32, -11], [35, 5]))
     layer(joint(0, 0, -0.22, x, h))
     const aqua = '#159ed8'
+    spill(p, 0x22cfff, x, h, 28, 24, track(t, [4, 0], [10, .5], [26, .7], [36, 0]))
     for (let j = 0;j<5;j++) {
       const d = (t+j*3)%14
       box(aqua, -d-5, j%3+d, 2)
@@ -347,6 +393,7 @@ export function drawReed(p: PortraitPixels, action: string, frame: number) {
     box('#ae4245', x+3, y-14, 2, 16)
     for (let j = 0;j<4;j++) box('#ff8c47', x+7, y+6+j*6, 4)
   }
+  spill(p, 0xffad48, 13, 42, 59, 46, .42)
   for (let k = -8;k<10;k++) {
     const x = k*23
     line('#9e4040', x, 0, x+86, 130)
@@ -435,7 +482,8 @@ export function drawReedCharacter(p: PortraitPixels, action: string, frame: numb
   // Asymmetric folded brows. Gaze darts sideways before the head dips.
   const glance = round(track(t, [0, 0], [4, 0], [6, 5], [19, 5], [22, -1], [31, 0])+track(i, [0, 0], [25, 0], [27, 2], [36, 0]))
   const close = (i>=15&&i<=16)||(t>=11&&t<=12)
-  const lid = t>=14&&t<=23 ? 2 : 0
+  const lid = round(track(t, [0, 0], [10, 0], [12, 4], [15, 2], [22, 2], [27, 0])
+    + track(i, [0, 0], [13, 0], [15, 4], [18, 0]))
   poly(ink, 39, 63, 44, 53, 51, 51, 58, 60, 58, 72, 43, 73)
   poly(rust, 43, 53, 46, 48, 51, 48, 56, 56, 49, 53)
   poly(amber, 44, 51, 48, 48, 51, 49, 52, 51)
@@ -481,8 +529,18 @@ export function drawReedCharacter(p: PortraitPixels, action: string, frame: numb
   oval(leather, 103, 61, 7, 10)
   oval(ink, 103, 61, 5, 7)
   const lit = signal ? mint : teal
+  const volume = track(t, [0, 0], [3, 0], [6, 1], [10, .4], [14, 1], [17, .55], [20, 1], [24, 0])
+    + track(i, [0, 0], [38, 0], [40, .67], [44, 0])
+  line(signal ? mint : rim, 97, 53, 101, 49, 106, 49, 110, 54)
+  line(teal, 97, 76, 89, 86, 84, 88)
+  line(signal ? frost : teal, 92, 67, 88, 71, 84, 72)
+  line(amber, 29, 93, 37, 97, 42, 98)
+  line(tan, 52, 104, 61, 103, 67, 100)
+  line(rim, 94, 83, 91, 92, 82, 101)
+  const [sx, sy] = head(103, 61)
+  spill(p, 0x18baff, sx, sy, 26, 28, .09 + volume * .54)
   for (const x of [100, 103, 106]) {
-    const len = signal?(x===103?5:3):1
+    const len = signal ? x === 103 ? 5 : 2 + round(volume * (x === 100 ? 4 : 2)) : 1
     box(lit, x, 61-len, 1, 2*len+1)
   }
   if (signal)box(white, 103, 59, 1, 5)

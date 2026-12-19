@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#100b29', navy = '#162252', blue = '#2559a4', cyan = '#65e6ff'
 const wine = '#620f39', red = '#be1136', scarlet = '#fa263e', coral = '#ff7f64'
@@ -16,6 +17,7 @@ function parker(p: PortraitPixels, action: string, frame: number, suit: boolean)
   const lift = track(f,[0,0],[5,-0.14],[9,0.5],[12,1],[15,1.01],[18,1.07],[22,0.84],[26,0.91],[32,0])
   const wrist = track(f,[0,0],[7,-0.25],[10,0.48],[12.5,1],[14,1],[16,0.89],[21,1],[25,0.6],[30,0])
   const flick = track(t,[0,0],[18,0],[20,5],[24,-1],[27,0])
+    + track(f, [0, 0], [9, 2], [14, -5], [18, 3], [24, -2], [29, 1], [33, 0])
   const look = Math.round(track(f,[0,0],[4,2],[20,2],[24,-1],[30,0])+track(t,[0,0],[10,0],[13,-3],[22,-3],[25,0]))
   const blink = track(t,[0,0],[33,0],[34,1],[36,0])+track(f,[0,0],[22,0],[23,1],[25,0])
   const dx = Math.round(4*sway+3*swing)
@@ -96,6 +98,12 @@ function parker(p: PortraitPixels, action: string, frame: number, suit: boolean)
       box(white,x-4,y+3,5,4)
       box(white,x-3,y+2,3,6)
       box(cyan,x+4,y-5,3,2)
+      // The inverted skyline crosses the glassy underside of each iris.
+      const horizon = x - Math.round(2 * (sway + swing))
+      box('#78ffde', horizon - 2, y - 6, 3, 1)
+      box('#28bebe', horizon + 1, y - 6, 1, 3)
+      box(peach, horizon + 3, y - 6, 2, 1)
+      if (r > 8) line('#59fff4', x - 9, y - 1, x - 8, y - 5, x - 5, y - 8)
     }
     line(ink,43,60,51,54,60,52,69,56,77,64)
     line(ink,94,62,101,53,106,52,111,54)
@@ -260,11 +268,19 @@ export function drawSpider(p: PortraitPixels, action: string, frame: number) {
   box('#fa8893',0,110,144,50)
   oval('#ffcc96',31,115,30)
   oval('#fff1b8',31,115,23)
+  poly('#ffb692', 0, 104, 36, 99, 68, 101, 33, 101)
+  poly('#c36ab0', 94, 94, 119, 87, 144, 87, 144, 90, 116, 90)
+  spill(p, 0xff6a57, 37, 109, 76, 70, .58)
+  const phase = frame / (action === 'signature' ? 75 : 52)
   for(const [x,y,w] of [[0,76,12],[10,118,11],[25,138,17],[38,129,12],[51,140,26],[91,129,24],[123,106,13],[137,72,9]]) {
     box('#483b86',x,y,w,100)
     box('#252459',x+4,y+3,w-4,100)
     line('#d775a7',x,y,x+w-1,y)
     line('#483b86',x+3,y-8,x+3,y)
+    const lit = Math.cos((phase * 2 + x / 144) * 2 * Math.PI) > .4
+    box(lit ? cream : red, x + 3, y - 8, 1, 2)
+    if (lit) spill(p, 0xff4673, x + 3, y - 8, 8, 8, .5)
+    for (let j = 0; j < 5; j++) box(j % 2 ? peach : coral, x + 8, y + 8 + 9 * j, 2, 3)
     for(let j=0;j<10;j++) box(j%3===0?cyan:'#b58edf',x+5,y+5+j*7,2,4)
   }
   poly(ink,0,143,144,155,144,160,0,160)

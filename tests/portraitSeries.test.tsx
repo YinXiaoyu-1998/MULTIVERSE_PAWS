@@ -263,6 +263,31 @@ test('?series=marvel#portrait opens the Marvel series with fitting and reduced m
   assert.ok(ui.getByText('1 / 12 · ' + marvelPortraits[0].gesture))
 })
 
+test('Cyberpunk signatures redraw at half steps and preserve contact times and the return to idle', (t) => {
+  const addTime = clock(t)
+  const ui = render(<Study />)
+  const choose = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const canvas = ui.container.querySelector('.portrait-stage canvas') as HTMLCanvasElement
+  for (const card of portraits) {
+    const { signature } = card.timing
+    choose(card.name)
+    choose('播放招牌动作')
+    const peak = Math.ceil(signature.still * 1000 / signature.fps)
+    addTime(peak - 41)
+    expectPose(canvas, card, 'signature', signature.still - .5)
+    addTime(41)
+    expectPose(canvas, card, 'signature', signature.still)
+    const duration = Math.ceil(signature.frames * 1000 / signature.fps)
+    addTime(duration - peak - 20)
+    expectPose(canvas, card, 'signature', signature.frames - 1)
+    addTime(110)
+    expectPose(canvas, card, 'idle', 1)
+    assert.equal(frames.size, 1)
+  }
+  ui.unmount()
+  assert.equal(frames.size, 0)
+})
+
 test('Marvel signatures use 24 fps, then restart a 12 fps idle with the correct remainder', (t) => {
   const addTime = clock(t)
   window.history.replaceState({}, '', '/?series=marvel#portrait')

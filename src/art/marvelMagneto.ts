@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#120b28',
   night = '#291533',
@@ -286,6 +287,10 @@ function crown(q: Pen) {
   line('#ff4676', 20, 57, 18, 77, 23, 93, 35, 83)
   line(lilac, 17, 68, 17, 78, 22, 94)
   box(white, 52, 24, 5)
+  poly('#ff514a', 27, 60, 30, 45, 38, 35, 44, 32, 33, 47)
+  line('#f691ad', 24, 55, 27, 43, 35, 34)
+  line(red, 22, 64, 24, 79, 29, 82)
+  line('#883063', 48, 41, 59, 39, 75, 47)
 }
 
 export function drawMagnetoFace(p: PortraitPixels, action: string, frame: number) {
@@ -323,6 +328,11 @@ export function drawMagnetoCharacter(p: PortraitPixels, action: string, frame: n
   line('#c7578c', 1, 133, 12, 135, 25, 134)
   line('#994c86', 8, 136, 14, 136)
   line(ink, 81, 135, 97, 121, 102, 120)
+  // The top fold opens before the heavy velvet drops back onto the clasp.
+  const fold = round(track(s.t, [0, 0], [14, 0], [22, 5], [31, -2], [38, 0]) + .65 * wind)
+  poly('#9e4fbc', 0, 102 - fold, 16, 109 - fold, 37, 122, 21, 116, 11, 110 - fold)
+  line('#ec8ad7', 0, 102 - fold, 14, 108 - fold, 21, 114 - fold)
+  line(grape, 4, 112 - fold, 15, 122 - fold, 35, 129)
   // The segmented metal clasp travels with the mantle.
   for (const [x, y, r] of [
     [75, 137, 5],
@@ -405,10 +415,12 @@ export function drawMagneto(p: PortraitPixels, action: string, frame: number) {
     box('#3e132f', 0, y, 144, 4)
     box('#ff9066', 0, y + 4, 144)
   }
+  const rise = round(frame * 112 / (action === 'idle' ? 47 : 77))
   for (let n = 0; n < 26; n++) {
     const x = (11 + 57 * n) % 144,
       y = (74 + 13 * n) % 112
-    box(n % 3 ? amber : white, x, y, 1, (n % 3) + 1)
+    const v = (y + 112 - rise) % 112
+    box(n % 3 ? amber : white, x, v - 3, 1, (n % 3) + 1)
   }
   for (const [x, y, dir] of [
     [5, 53, -1],
@@ -424,7 +436,10 @@ export function drawMagneto(p: PortraitPixels, action: string, frame: number) {
     oval(plum, a + 2, b + 1, 4)
     oval(ink, a + 2, b + 1, 3)
   }
+  spill(p, 0xff6833, 32, 57, 52, 75, .4)
+  spill(p, 0xbb24ff, 126, 75, 60, 64, flux * .43)
   drawMagnetoCharacter(p, action, frame)
+  spill(p, 0xad49ff, 126, 105 - flux * 30, 24, 46, flux * .43)
   // Separate rising paths and a short, decaying orbit after the hand stops.
   const q=posePen(p)
   const phase=track(t,[0,0],[8,0],[28,Math.PI*2],[37,Math.PI*2.25])
@@ -432,6 +447,7 @@ export function drawMagneto(p: PortraitPixels, action: string, frame: number) {
     const h=track(t-delay,[0,0],[7,0],[15,1],[17,0.92],[22,0.96],[26,0.69],[34,-0.03],[36,0])
     const x=124+dx+round(h*(d+4*Math.sin(phase+d+delay)))
     const y=102+dy-round(h*(dy<0 ? 59 : 49)+flux*3*Math.cos(phase+delay*2))
+    spill(p, 0xb823ff, x, y, 18, 18, flux * .33)
     q.layer(joint(0,0,d*(0.5-h*1.8)+flux*Math.sin(phase+delay),x,y))
     if (dy > 0) {
       q.poly(ink, -6, -3, 3, -6, 4, -2, 9, -1, 2, 6, -5, 6)

@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 type Pen = ReturnType<typeof posePen>
 const ink = '#110c24'
@@ -41,6 +42,8 @@ function knuckles(q: Pen) {
     line(sun, x - 4, y - 8, x, y - 10, x + 4, y - 8)
     poly('#59233a', x - 4, y + 6, x - 1, y + 4, x + 2, y + 5, x + 3, y + 10, x - 2, y + 8)
     box('#e78066', x - 2, y + 5, 3)
+    line('#ffca6d', x - 3, y - 6, x, y - 8, x + 3, y - 7)
+    line('#ac4140', x - 5, y, x - 4, y + 2, x - 1, y + 3)
   }
   poly(ink, -17, 10, -12, 6, -3, 4, 6, 5, 12, 11, 10, 17, 3, 23, -11, 22, -17, 17)
   poly('#ac4140', -15, 11, -9, 7, 5, 7, 10, 12, 7, 17, -6, 20, -14, 16)
@@ -252,6 +255,10 @@ function boxer(q: Pen, laugh: number, blink: number, glance: number, ear: number
   line('#ffb47a', 93, 66, 104, 64, 112, 66)
   box(sun, 102, 65, 6)
   line(ink, 98, 81, 99, 86, 94, 89)
+  line('#ffd58f', 65, 77, 73, 72, 79, 70)
+  line('#ff944e', 61, 74 - v, 65, 71 - v, 70, 70 - v)
+  line('#cc6953', 57, 77 - v, 59, 73 - v, 63, 71 - v)
+  box('#ffb091', 93, 97 + j, 5)
   line('#ff974b', 116, 98 + j, 106, 108 + j, 95, 111 + j)
 }
 
@@ -300,7 +307,9 @@ export function drawJackieCharacter(p: PortraitPixels, action: string, frame: nu
   const x = 30 + push * 20 + lean * 5
   const y = 136 + lift + breath
   const size = 0.73 + 0.56 * push
-  const wrist = joint(0, 0, -0.39 + 0.58 * push, x, y)
+  // His wrist relaxes outwards while the second laugh still shakes his shoulders.
+  const release = track(f, [0, 0], [13, 0], [19, 1], [26, 0])
+  const wrist = joint(0, 0, -0.39 + 0.58 * push - .18 * release, x - 8 * release, y)
   q.layer((a, b) => wrist(a * size, b * size))
   poly(ink, -26, 1, 22, 11, 21, 47, -28, 61, -33, 37)
   poly('#904042', -19, 19, 20, 13, 18, 42, -26, 52, -26, 34)
@@ -326,12 +335,15 @@ export function drawJackie(p: PortraitPixels, action: string, frame: number) {
     for (let k = 0; k < 5; k++) p.box(k % 3 ? '#fa6929' : gold, x + 3, y + 5 + k * 15, 5, 12)
   }
   p.line(ink, 0, 9, 50, 23, 88, 24, 144, 5)
+  const phase = frame / (action === 'idle' ? 43 : 29)
   for (let i = 0; i < 10; i++) {
     const x = 5 + 15 * i
     const y = Math.round(30 - (x - 66) ** 2 / 310)
     p.oval('#bb382d', x, y, 6)
     p.oval('#ff7728', x, y, 4)
     p.oval('#ffde68', x, y, 2, 3)
+    const warm = Math.cos((phase + i / 10) * Math.PI * 2)
+    spill(p, 0xff6e17, x, y, 16, 22, .36 + warm * .17)
   }
   for (const [x, y, r] of [
     [9, 74, 7],
@@ -344,6 +356,7 @@ export function drawJackie(p: PortraitPixels, action: string, frame: number) {
     p.oval(gold, x, y, r - 2)
     p.box(sun, x - 1, y - 1, 2, 2)
   }
+  spill(p, 0xff682b, 11, 76, 32, 45, .56)
   drawJackieCharacter(p, action, frame)
 }
 
@@ -593,11 +606,15 @@ function ramen(q: Pen, heat: number) {
     const y = 143 - Math.round((x - 42) ** 2 / 300)
     line('#ffbd62', x, y, x + 10, y, x + 10, y + 6, x + 4, y + 6, x + 4, y + 3, x + 7, y + 3)
   }
-  for (const x of [16, 49, 79]) {
-    const r = Math.round(3 * Math.sin(heat + x))
-    const y = 114 + r
-    line('#ffd399', x, 120, x + r, 115, x - r, y - 5)
-    poly('#ffeabb', x - r, y - 6, x - r - 2, y - 10, x + 3, y - 17, x - r, y - 11)
+  // Each wisp thins as it rises. Its tip follows the bend at the broth's surface.
+  for (const x of [16, 53, 80]) {
+    const phase = heat + x
+    const bend = (h: number) => x + Math.round((1 + h * .16) * Math.sin(phase - h * .27))
+    const tip = Math.round(23 + 4 * Math.cos(phase))
+    for (let h = 0; h < tip; h++) {
+      if (h === tip - 5) continue
+      box(h < 8 ? '#ffeabb' : h < 16 ? '#ffc286' : '#cb9185', bend(h), 118 - h, h < 12 ? 2 : 1)
+    }
   }
 }
 
@@ -673,6 +690,11 @@ export function drawTakemuraCharacter(p: PortraitPixels, action: string, frame: 
   const face = joint(78, 85, -0.065 - bow * 0.105, 7 - bow * 3, calm + bow * 5)
   q.layer(face)
   akita(q, squint, look, taste, flick)
+  // Warm bounce from the counter under the cooler cheek fur.
+  line('#ef9570', 55, 94, 67, 92, 80, 86)
+  line('#ffd68a', 52, 94, 61, 93)
+  line('#efad82', 97, 87, 105, 85, 114, 86)
+  line('#bc7b74', 91, 91, 99, 89, 104, 89)
   q.layer()
   ramen(q, Math.PI * 2 * ((f * 2) / 45 + (t * 3) / 53))
   const [mx, my] = face(37, 89)
@@ -758,5 +780,7 @@ export function drawTakemura(p: PortraitPixels, action: string, frame: number) {
   }
   for (const y of [41, 76, 88, 93, 116]) p.box('#8e393a', 0, y, 144, 4)
   p.box('#461b32', 0, 102, 144, 58)
+  spill(p, 0xffbc3a, 12, 53, 52, 53, .7)
   drawTakemuraCharacter(p, action, frame)
+  spill(p, 0xff772d, 68, 126, 31, 24, .22)
 }

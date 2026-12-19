@@ -1,5 +1,6 @@
 import type { PortraitPixels } from './portraitPixels'
 import { joint, posePen, track } from './portraitPose'
+import { spill } from './portraitLight'
 
 const ink = '#0d0920', plum = '#34203f', midnight = '#191637'
 const cream = '#fff2cc', white = '#ffffed', apricot = '#ffa969'
@@ -28,11 +29,18 @@ export function drawRogue(p: PortraitPixels, action: string, frame: number) {
   }
   box('#08152c', 0, 46, 56, 38)
   line(jade, 0, 61, 10, 61, 15, 49, 21, 71, 26, 57, 29, 61, 48, 61)
+  const pulse = Math.round(49 * frame / (action === 'signature' ? 35 : 53))
+  if (pulse > 0 && pulse < 49) {
+    const trace = track(pulse, [0, 61], [10, 61], [15, 49], [21, 71], [26, 57], [29, 61])
+    spill(p, 0x21ffe4, pulse, trace, 9, 8, .36)
+    box(mint, pulse, trace, 2)
+  }
   for (const x of [4, 14, 36, 129, 140]) {
     oval(pine, x, 89, 5)
     oval(jade, x, 89, 3)
     oval(mint, x, 89, 1)
   }
+  spill(p, 0x18dfa6, 114, 64, 53, 78, .29)
   drawRogueCharacter(p, action, frame)
 }
 
@@ -42,7 +50,7 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
   const chest = toss ? track(f, [0, 0], [7, 2], [11, -4], [18, 0], [23, 3], [31, 0]) : track(f, [0, 0], [19, -2], [40, 0])
   const tilt = toss ? track(f, [0, 0], [6, -0.07], [14, 0.12], [17, 0.12], [23, -0.09], [31, 0]) : track(f, [0, 0], [16, 0.025], [42, 0])
   const gaze = toss ? track(f, [0, 0], [4, 2], [9, 2], [13, -2], [17, -2], [21, 2], [26, 2], [28, 0]) : 0
-  const blink = toss ? f === 25 : f === 38 || f === 39
+  const blink = toss ? f >= 24.5 && f <= 25.5 : f === 38 || f === 39
   const silver = '#a7a2b6', ash = '#665a7e', smoke = '#413a60', pearl = '#e4cbd1'
   // Swept mane behind the raised shoulder
   q(ink, 46, 26, 27, 53, 24, 87, 12, 114, 23, 109, 12, 137, 109, 138, 118, 90, 111, 43)
@@ -62,6 +70,9 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
   q(toast, 90, 161, 113, 144, 142, 137, 120, 148, 143, 146, 133, 155)
   q(cream, 102, 123, 110, 112, 124, 108, 136, 113, 121, 112)
   l(cream, 113, 138, 131, 131, 142, 132)
+  q('#ff9a2c', 91, 143, 102, 125, 121, 117, 113, 123, 133, 119, 112, 128, 100, 138)
+  l(white, 105, 118, 113, 112, 123, 110)
+  l(toast, 102, 115, 89, 131, 82, 147)
   q(ink, 30, 136, 84, 134, 74, 154, 29, 154)
   const glyphs = ['7447117', '5555557', '7557645', '5555522', '2222222', '5555522', '7447447']
   glyphs.forEach((rows, i) => [...rows].forEach((row, j) => {
@@ -86,13 +97,15 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
   } else {
     q(ink, 54, 63, 63, 56, 88, 55, 77, 66, 62, 68)
     q(cream, 58, 63, 65, 59, 80, 58, 74, 65, 63, 66)
-    const x = toss ? 66 : track(f, [0, 0], [9, 0], [11, 4], [23, 4], [26, 0]) + 66
+    const x = toss ? 66 + track(f, [0, 0], [5, -2], [18, -2], [24, 0]) :
+      track(f, [0, 0], [9, 0], [11, 4], [23, 4], [26, 0]) + 66
     o('#076061', x, 62, 6, 5)
     o(jade, x, 63 + gaze * .4, 5, 3)
     o(mint, x + 1, 64, 4, 2)
     o(ink, x - 1, 62 + gaze * .5, 3, 4)
     b(white, x - 3, 60, 3, 2)
     b(white, x + 3, 63, 2)
+    if (toss && f >= 10 && f < 21) b(gold, x - 3, 62 + gaze, 2)
     q(ink, 54, 63, 64, 55, 78, 55, 88, 53, 82, 59, 64, 59)
     q(ink, 38, 54, 48, 58, 51, 65, 42, 68, 38, 64)
     q(jade, 39, 59, 46, 60, 48, 65, 41, 66)
@@ -131,8 +144,11 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
     b(gold, 114, y, 7, 2)
     b(white, 118, y, 2, 2)
   }
-  l(gold, 116, 55, 116, 76)
-  b(cream, 115, 73, 3, 6)
+  const swing = toss ? track(f, [0, 0], [8, -2], [13, 5], [19, -3], [24, 4], [29, -2], [35, 0])
+    : track(f, [0, 0], [6, 0], [9, 4], [13, -3], [19, 1], [25, 0], [43, 0], [48, -2], [53, 0])
+  l(gold, 116, 55, 116 + swing, 75)
+  q(amber, 116 + swing, 70, 119 + swing, 76, 116 + swing, 80, 114 + swing, 76)
+  l(cream, 116 + swing, 72, 115 + swing, 76, 116 + swing, 78)
   // Undercut
   q(ink, 24, 84, 25, 52, 33, 34, 47, 20, 63, 14, 88, 14, 102, 24, 99, 46, 83, 40, 65, 38, 40, 59, 32, 89, 21, 100, 29, 79)
   q(smoke, 27, 75, 30, 46, 43, 29, 63, 17, 87, 16, 99, 25, 97, 42, 83, 36, 65, 34, 43, 54)
@@ -142,6 +158,10 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
   l(pearl, 83, 21, 90, 25, 92, 30)
   l(ash, 40, 54, 32, 69, 29, 85, 22, 94)
   l(jade, 30, 56, 34, 46, 43, 37)
+  q(pearl, 45, 31, 57, 23, 70, 19, 60, 24, 53, 29, 54, 26)
+  l(silver, 49, 40, 64, 29, 76, 26)
+  l(ash, 45, 50, 62, 37, 79, 33, 89, 36)
+  l(pine, 27, 71, 25, 83, 21, 90)
   // Coin leaves the thumb at 9 and lands on the same pad at 21.
   const dy = toss ? track(f, [0, 0], [7, 7], [10, -20], [15, -11], [21, -16], [23, 2], [27, -4], [35, 0]) : 0
   const dx = toss ? track(f, [0, 0], [7, -3], [11, -6], [19, 0], [21, 4], [26, 2], [35, 0]) : 0
@@ -160,7 +180,7 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
   layer()
   const h = toss && f >= 9 && f <= 21 ? (f - 9) * (21 - f) * 1.42 : 0
   const x = 26 + dx, y = 108 + (h ? -14 - (f - 9) / 6 : dy) - h
-  const r = h ? [1, 4, 6, 7, 6, 4][f % 6] : 7
+  const r = h ? Math.round(1 + 6 * Math.abs(Math.sin(f * Math.PI / 6))) : 7
   o(ink, x, y, 9, r + 2)
   o(amber, x, y, 8, r + 1)
   o(gold, x, y - 1, 8, r)
@@ -170,6 +190,14 @@ export function drawRogueCharacter(p: PortraitPixels, action: string, frame: num
     b(cream, x - 3, y - 2, 6, 2)
   }
   b(white, x - 4, y - r - 1, 6, 2)
+  const glint = toss ? track(f, [0, 0], [13, 0], [15, 1], [17, 0]) :
+    track(f, [0, 0], [39, 0], [44, .7], [50, 0])
+  if (glint) {
+    const size = Math.round(glint * 6)
+    b(white, x + 5 - size, y - r, 2 * size + 1)
+    b(white, x + 5, y - r - size, 1, 2 * size + 1)
+    spill(p, 0xffae30, x + 5, y - r, 9, 9, glint * .6)
+  }
   layer(joint(26, 118, 0, dx, dy))
   o(ink, 34 + spread * .4, 116 + spread, 7, 9)
   o(silver, 34 + spread * .4, 116 + spread, 5, 7)
@@ -204,7 +232,7 @@ export function drawAlt(p: PortraitPixels, action: string, frame: number) {
   if (action === 'signature' && frame >= 11 && frame <= 27) {
     const radius = Math.round(track(frame, [11, 12], [15, 54], [21, 64], [27, 105]))
     for (let i = 0; i < 80; i++) {
-      if ((i + frame) % 8 === 0) continue
+      if ((i + Math.floor(frame)) % 8 === 0) continue
       const angle = Math.PI * i / 40
       const point = (a: number, r: number): [number, number] =>
         [71 + Math.cos(a) * r, 72 + Math.sin(a) * r]
@@ -212,12 +240,15 @@ export function drawAlt(p: PortraitPixels, action: string, frame: number) {
       if (i % 5 === 0) line(white, ...point(angle, radius + 3), ...point(angle, radius + 7))
     }
   }
+  spill(p, 0xff5a22, 111, 63, 88, 63, .45)
   drawAltCharacter(p, action, frame)
 }
 
 export function drawAltCharacter(p: PortraitPixels, action: string, frame: number) {
   const { poly: q, line: l, box: b, oval: o, layer } = posePen(p)
   const f = frame, link = action === 'signature'
+  const current = link ? track(f, [0, 0], [7, 0], [12, .52], [16, 1], [21, .74], [24, .9], [29, 0])
+    : track(f, [0, 0], [17, .26], [22, .12], [30, .33], [44, 0])
   const pitch = link ? track(f, [0, 0], [7, 0.22], [10, 0.24], [15, 0.08], [19, 0.12], [23, 0.15], [30, 0]) : track(f, [0, 0], [20, -0.045], [39, 0])
   const lift = link ? track(f, [0, 0], [8, 4], [16, -5], [21, -5], [30, 0]) : track(f, [0, 0], [16, -2], [37, 0])
   const wind = link ? track(f, [0, 0], [12, 0], [18, 1], [21, 0.8], [24, 0.9], [30, 0]) : track(f, [0, 0], [11, 0.09], [23, 0], [36, 0.14], [46, 0])
@@ -271,7 +302,6 @@ export function drawAltCharacter(p: PortraitPixels, action: string, frame: numbe
     b(cream, x - 1, y + 4, 3)
     q(ink, 64, 54, 75, 56, 87, 51, 95, 52, 101, 59, 93, 55, 83, 57, 75, 61)
     if (live) {
-      b(white, 77, 60, 25)
       b(sky, 100, 59, 10)
       b(blue, 82, 63, 6)
     }
@@ -291,7 +321,8 @@ export function drawAltCharacter(p: PortraitPixels, action: string, frame: numbe
   l(sand, 106, 84, 127, 84, 136, 87)
   l(heat, 108, 98, 97, 104, 90, 104)
   // Long hair peels away in two waves after the jack fires.
-  const a = wind * 19, d = wind * 23
+  const trail = link ? track(f, [0, 0], [14, 0], [20, 6], [24, -2], [27, 3], [30, 0]) : 0
+  const a = wind * 19, d = wind * 23 + trail
   q(ink, 98, 43, 87, 34, 76, 42, 67, 66, 57, 85, 61, 109, 54, 99, 52, 119, 34 - a * .4, 133 - d, 41 - a * .5, 117 - d, 19 - a, 136 - d, 27 - a, 115 - d, 1 - a, 122 - d, 22 - a, 94 - d, 26, 51, 41, 28, 62, 16, 87, 19, 99, 28, 104, 45, 108, 55)
   q(tawny, 101, 43, 86, 31, 73, 44, 62, 73, 55, 86, 52, 103, 43 - a * .4, 117 - d, 44 - a * .5, 108 - d, 25 - a, 128 - d, 33 - a, 106 - d, 9 - a, 117 - d, 27 - a, 93 - d, 30, 54, 42, 31, 66, 18, 85, 21, 97, 29)
   q(sand, 99, 36, 85, 28, 66, 45, 57, 73, 43 - a * .7, 92 - d * .5, 50 - a * .6, 83 - d * .5, 40 - a, 108 - d, 16 - a, 113 - d, 36 - a, 87 - d, 35, 61, 45, 33, 68, 20, 88, 23)
@@ -302,6 +333,8 @@ export function drawAltCharacter(p: PortraitPixels, action: string, frame: numbe
   l(cream, 41, 76, 31 - a, 99 - d, 15 - a, 109 - d)
   l(mauve, 54, 94, 44 - a * .4, 108 - d * .7, 30 - a, 119 - d)
   l(sand, 68, 55, 65, 73, 58, 88, 62, 99)
+  l(ivory, 40, 74, 37 - a * .6, 90 - d * .7, 16 - a, 108 - d)
+  l(sand, 48, 90, 41 - a, 110 - d, 26 - a, 121 - d, 13 - a, 126 - d)
   if (live) {
     // Reflected light fractures along the trailing locks.
     for (let i = 0; i < 10; i++) {
@@ -329,6 +362,15 @@ export function drawAltCharacter(p: PortraitPixels, action: string, frame: numbe
   o(live ? sky : laser, x, y, 4)
   o(ink, x, y, 2)
   b(cream, x - 5, y - 6, 4)
+  spill(p, live ? 0x19cfff : 0xff1447, x, y, 30, 27, .2 + .42 * current)
+  const [eyeX, eyeY] = head(88, 60)
+  if (live) {
+    spill(p, 0x2185ff, eyeX, eyeY, 33, 22, .64 * current)
+    spill(p, 0x47dfff, eyeX, eyeY, 58, 4, .77 * current)
+    layer(head)
+    b(white, 77, 60, 25)
+    layer()
+  }
   if (live) {
     for (let i = 0; i < 6; i++) {
       const u = (f * 6 + i * 21) % 108
@@ -360,6 +402,9 @@ export function drawEvelyn(p: PortraitPixels, action: string, frame: number) {
     line(magenta, x, 133, x, 32, 72, 1)
     line(blush, x + 1, 89, x + 1, 34, 72, 3)
   }
+  for (const x of [6, 135]) {
+    for (const y of [13, 42, 71]) spill(p, 0xff4a9a, x, y, 31, 26, .48)
+  }
   drawEvelynCharacter(p, action, frame)
 }
 
@@ -371,7 +416,9 @@ export function drawEvelynCharacter(p: PortraitPixels, action: string, frame: nu
   const shoulder = invite ? track(f, [0, 0], [9, 0], [15, 11], [22, 9], [31, 0]) : track(f, [0, 0], [14, 2], [36, 0])
   const flutter = invite ? track(f, [0, 0], [13, 0], [19, 6], [24, 3], [30, -3], [38, 0]) : track(f, [0, 0], [23, 2], [47, 0])
   const blink = !invite && (f === 43 || f === 44)
-  const wink = invite && f >= 18 && f <= 24
+  const lid = invite ? track(f, [0, 0], [15, 0], [18, 1], [23, 1], [27, 0])
+    : track(f, [0, 0], [41, 0], [43, 1], [44, 1], [47, 0])
+  const wink = lid > .82
   const glance = invite ? track(f, [0, 0], [5, 4], [10, 4], [13, 0]) : track(f, [0, 0], [21, 0], [23, -4], [32, -4], [35, 0])
   const head = joint(72, 92, turn, -turn * 39, chin)
   const shadow = '#573053', rouge = '#ab5174', petal = '#ee939a', silk = '#ffc5ad', pale = '#ffe8c8'
@@ -433,6 +480,10 @@ export function drawEvelynCharacter(p: PortraitPixels, action: string, frame: nu
     b(mint, 54 + glance, 68, 3, 2)
     q(ink, 32, 54, 43, 55, 52, 54, 60, 58, 65, 64, 55, 60, 40, 60)
     l(ink, 35, 52, 39, 56)
+    if (lid > 0) {
+      q(magenta, 37, 55, 51, 53, 61, 59, 62, 62 + lid * 5, 47, 58 + lid * 9)
+      q(ink, 33, 55, 48, 56 + lid * 9, 57, 57 + lid * 8, 64, 64 + lid * 3, 46, 60 + lid * 9)
+    }
     l(pale, 46, 73, 56, 73, 62, 70)
   }
   if (blink) {
@@ -448,7 +499,10 @@ export function drawEvelynCharacter(p: PortraitPixels, action: string, frame: nu
     b(mint, 91 + glance, 67, 3, 2)
     q(ink, 74, 65, 84, 54, 96, 53, 110, 52, 103, 58, 88, 58)
     l(ink, 99, 55, 107, 50)
+    if (lid && !invite) q(ink, 75, 65, 86, 55, 108, 53, 95, 58 + lid * 10, 84, 61 + lid * 7)
     l(pale, 80, 70, 87, 73, 96, 71)
+    b(cream, 93 + glance, 64, 2)
+    b(mint, 85 + glance, 66, 1, 2)
   }
   b(ink, 99, 73, 2, 2)
   // Cupid's bow and whisker pads
@@ -458,7 +512,7 @@ export function drawEvelynCharacter(p: PortraitPixels, action: string, frame: nu
   l(magenta, 64, 80, 69, 79, 76, 80)
   b(white, 67, 79, 4)
   l(shadow, 70, 86, 70, 89)
-  const smile = wink ? 3 : 0
+  const smile = invite ? track(f, [0, 0], [13, 0], [20, 3], [26, 3], [35, 0]) : 0
   q(shadow, 54, 89 - smile, 62, 91, 70, 88, 76, 90, 86, 87, 80, 93, 69, 97, 60, 94)
   q(magenta, 61, 93, 70, 94, 80, 92, 74, 97, 67, 97)
   l(cream, 68, 95, 72, 95)
@@ -478,6 +532,11 @@ export function drawEvelynCharacter(p: PortraitPixels, action: string, frame: nu
   l(sky, 77, 22, 82, 23, 85, 26)
   l(azure, 102, 38, 107, 59, 109, 88)
   l(pink, 30, 51, 36, 33, 44, 23, 59, 14)
+  const sheen = invite ? turn * 41 : track(f, [0, 0], [22, 3], [43, -4], [57, 0])
+  q('#55c8ff', 47 + sheen, 29, 60 + sheen, 22, 53 + sheen, 28, 55 + sheen, 25)
+  l(lilac, 67 + sheen, 24, 72 + sheen, 22, 77 + sheen, 23)
+  l('#7396ff', 97, 25, 103, 34, 106, 45)
+  l(pink, 111, 42, 113, 60, 111, 78)
   // Feathers rise with each shoulder, tips settle later.
   for (const side of [-1, 1]) {
     const up = shoulder * (side === 1 ? 1.4 : .6)
