@@ -348,10 +348,15 @@ input {
 .portrait-stage .frame-hero {
   width: min(100%, calc((100dvh - 220px) * .88), 470px);
 }
-.portrait-tools h2 {
-  margin: 0;
-  color: #514c72;
-  font-size: clamp(17px, 1.65vw, 23px);
+.portrait-series {
+  justify-self: start;
+  gap: 6px;
+  --sp-tap-size: 36px;
+}
+.portrait-series button {
+  padding: 0 12px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 .portrait-navigation {
   display: flex;
@@ -557,8 +562,11 @@ input {
   .portrait-stage .frame-hero {
     width: min(100%, calc((100cqh - 112px) * .88));
   }
-  .portrait-tools h2, .portrait-expand {
+  .portrait-expand {
     display: none;
+  }
+  .portrait-series {
+    --sp-tap-size: 34px;
   }
   .portrait-roster {
     max-width: 36dvh;
@@ -600,9 +608,6 @@ input {
   }
   .portrait-tools {
     max-width: 96dvh;
-  }
-  .portrait-tools h2 {
-    display: none;
   }
 }
 @media (orientation: landscape), (min-width: 760px) {
@@ -662,6 +667,9 @@ input {
   }
   .portrait-actions button {
     --sp-tap-size: 34px;
+  }
+  .portrait-series {
+    --sp-tap-size: 30px;
   }
 }
 .back-demo {

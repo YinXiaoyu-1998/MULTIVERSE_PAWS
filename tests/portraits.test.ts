@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { checkPoses } from '../.agents/skills/paws-character-artist/scripts/check-poses.mts'
-import { portraits, type StudyCard } from '../src/art/portraits'
+import { cyberpunkPortraits as portraits, type StudyCard } from '../src/art/portraits'
 import { portraitPixels } from '../src/art/portraitPixels'
 import { drawVCharacter, drawJohnnyCharacter, drawJudyCharacter } from '../src/art/cyberpunk2077'
 import { drawPanamCharacter } from '../src/art/badlands'
