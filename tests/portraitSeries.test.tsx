@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { Gallery } from '../src/examples'
 import { PortraitStudy } from '../src/PortraitStudy'
-import { marvelPortraits, cyberpunkPortraits as portraits, type StudyCard } from '../src/art/portraits'
+import { marvelPortraits, cyberpunkPortraits as portraits, portraitSeries, type StudyCard } from '../src/art/portraits'
 import { portraitPixels } from '../src/art/portraitPixels'
 import type { FrameChoice } from '../src/previewCards'
 
@@ -314,3 +314,60 @@ test('Marvel signatures use 24 fps, then restart a 12 fps idle with the correct 
   ui.unmount()
   assert.equal(frames.size, 0)
 })
+
+for (const { id, label, cards } of portraitSeries.filter(({ id }) => ['onepiece', 'naruto', 'jojo'].includes(id))) {
+  test(label + ' samples two idle loops and every signature, with one clock across cuts', (t) => {
+    const advance = clock(t)
+    const last = cards[cards.length - 1]
+    window.history.replaceState({}, '', '/?series=' + id + '&card=' + encodeURIComponent(last.name) + '#portrait')
+    const ui = render(<Study />)
+    const canvas = () => ui.container.querySelector('.portrait-stage canvas') as HTMLCanvasElement
+    const tools = within(ui.getByRole('group', { name: '画稿播放' }))
+    const play = tools.getByRole('button', { name: '播放招牌动作' })
+    const stop = tools.getByRole('button', { name: '停止' })
+    const buttons = within(ui.getByRole('group', { name: '选择角色' })).getAllByRole('button')
+    assert.deepEqual(rosterNames(ui), cards.map(card => card.name))
+    expectPose(canvas(), last, 'idle', 0)
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    expectPose(canvas(), cards[0], 'idle', 0)
+
+    for (const [i, card] of cards.entries()) {
+      const { idle, signature } = card.timing
+      fireEvent.click(buttons[i])
+      assert.equal(frames.size, 1)
+      expectPose(canvas(), card, 'idle', 0)
+      const cycle = Math.ceil(1000 * idle.frames / idle.fps)
+      advance(cycle)
+      expectPose(canvas(), card, 'idle', 0)
+      advance(cycle)
+      expectPose(canvas(), card, 'idle', 0)
+      fireEvent.click(play)
+      const peak = Math.ceil(1000 * signature.still / signature.fps)
+      advance(peak)
+      expectPose(canvas(), card, 'signature', signature.still)
+      advance(Math.ceil(1000 * signature.frames / signature.fps) - peak + 5)
+      expectPose(canvas(), card, 'idle', 0)
+      fireEvent.click(play)
+      advance(peak)
+      fireEvent.click(buttons[(i + 1) % cards.length])
+      expectPose(canvas(), cards[(i + 1) % cards.length], 'idle', 0)
+      assert.equal(frames.size, 1)
+    }
+    fireEvent.click(stop)
+    assert.equal(frames.size, 0)
+    ui.rerender(<Study reduced />)
+    for (const [i, card] of cards.entries()) {
+      fireEvent.click(buttons[i])
+      expectPose(canvas(), card, 'idle', 0)
+      fireEvent.click(play)
+      advance(5000)
+      expectPose(canvas(), card, 'signature', card.timing.signature.still)
+      assert.equal(frames.size, 0)
+    }
+    ui.rerender(<Study />)
+    fireEvent.click(play)
+    assert.equal(frames.size, 1)
+    ui.unmount()
+    assert.equal(frames.size, 0)
+  })
+}

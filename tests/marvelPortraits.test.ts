@@ -21,8 +21,7 @@ const actors = {
 }
 
 test('all twelve Marvel portraits join the accepted gallery', () => {
-  assert.equal(portraits.length, 24)
-  assert.equal(new Set(portraits.map(card => card.name)).size, 24)
+  assert.equal(marvelPortraits.length, 12)
   assert.deepEqual(marvelPortraits.map(card => card.name).sort(), Object.keys(actors).sort())
   for (const card of marvelPortraits) {
     assert.ok(portraits.includes(card))

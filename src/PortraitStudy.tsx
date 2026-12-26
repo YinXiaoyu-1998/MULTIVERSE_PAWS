@@ -14,6 +14,12 @@ function initialSeries(): Series {
   return portraitSeries.find((option) => option.id === id) ?? portraitSeries[0]
 }
 
+function initialCard(series: Series) {
+  if (typeof window === 'undefined') return 0
+  const name = new URLSearchParams(window.location.search).get('card')
+  return Math.max(0, series.cards.findIndex((item) => item.name === name))
+}
+
 type ArtworkProps = {
   card: StudyCard
   playback?: Playback
@@ -81,8 +87,8 @@ type StudyProps = {
 }
 
 export function PortraitStudy({ choice, reduced, children }: StudyProps) {
-  const [index, select] = useState(0)
   const [series, setSeries] = useState<Series>(initialSeries)
+  const [index, select] = useState(() => initialCard(series))
   const [playback, setPlayback] = useState<Playback>(idlePlayback)
   const [raw, setRaw] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -209,13 +215,19 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
               type="button"
               className="sp-control sp-pill"
               aria-pressed={series === option}
+              aria-label={option.label}
+              title={option.label}
               onClick={() => chooseSeries(option)}
             >
-              {option.label}
+              {option.id === 'cyberpunk' ? (
+                <>赛博朋克<span> 2077</span></>
+              ) : option.id === 'jojo' ? (
+                <>JOJO<span>的奇妙冒险</span></>
+              ) : option.label}
             </button>
           ))}
         </div>
-        <div className="portrait-roster" role="group" aria-label="选择角色">
+        <div className="portrait-roster" role="group" aria-label="选择角色" data-count={cards.length}>
           {cards.map((item, i) => (
             <button
               type="button"
