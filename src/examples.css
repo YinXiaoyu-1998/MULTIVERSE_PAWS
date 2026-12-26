@@ -348,15 +348,31 @@ input {
 .portrait-stage .frame-hero {
   width: min(100%, calc((100dvh - 220px) * .88), 470px);
 }
+.portrait-tools {
+  container-type: inline-size;
+}
 .portrait-series {
-  justify-self: start;
+  justify-content: space-between;
   gap: 6px;
   --sp-tap-size: 36px;
 }
 .portrait-series button {
-  padding: 0 12px;
+  flex: 1 0 auto;
+  padding: 0 5px;
   font-size: 13px;
   white-space: nowrap;
+}
+.portrait-series span {
+  white-space: pre;
+}
+@container (max-width: 437px) {
+  .portrait-series span {
+    display: none;
+  }
+  .portrait-series button {
+    padding: 0 3px;
+    font-size: clamp(11px, 3.6cqw, 13px);
+  }
 }
 .portrait-navigation {
   display: flex;
@@ -380,6 +396,15 @@ input {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(8px, .95vw, 14px);
+}
+.portrait-roster[data-count='13'] {
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+.portrait-roster[data-count='13'] button {
+  grid-column: span 2;
+}
+.portrait-roster[data-count='13'] button:nth-child(8) {
+  grid-column: 2 / span 2;
 }
 .portrait-roster canvas {
   width: 100%;
@@ -584,10 +609,15 @@ input {
   .gallery:has(.portrait-demo) aside p {
     display: none;
   }
-  .portrait-roster {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+  .portrait-roster[data-count] {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     max-width: none;
     gap: 5px;
+  }
+  .portrait-roster[data-count] button:nth-child(n) {
+    grid-column: auto;
   }
   .portrait-roster button, .portrait-roster canvas {
     border-radius: 4px;
