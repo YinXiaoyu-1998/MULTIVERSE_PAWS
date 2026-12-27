@@ -2,15 +2,14 @@ import React from 'react'
 import { test, afterEach, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
-import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { Gallery } from '../src/examples'
 import { Pack } from '../src/Pack'
 import { Album, Deck } from '../src/Deck'
 import { PackSound } from '../src/sound'
-import { draw } from '../src/game'
+import { cards as library, draw } from '../src/game'
 import { portraitPixels } from '../src/art/portraitPixels'
 import { cyberpunkPortraits, marvelPortraits, portraits, type StudyCard } from '../src/art/portraits'
-import { CardBinder, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
+import { NightSky, CardBinder, CardInspector, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
 
 // Exercise the actual React handlers, using a deterministic animation clock.
 // jsdom has no rasterizer, native pointer capture or Web Animations.
@@ -29,6 +28,9 @@ Object.assign(globalThis, {
     frames.delete(id)
   },
 })
+// React DOM detects native text input support when its module is loaded.
+const { act, cleanup, fireEvent, render, within } = await import('@testing-library/react')
+
 window.PointerEvent = class extends window.MouseEvent {
   constructor(type: string, init: PointerEventInit) {
     super(type, init)
@@ -41,6 +43,7 @@ window.HTMLCanvasElement.prototype.getContext = function () {
   return new Proxy(
     {
       canvas: this,
+      measureText: (text: string) => ({ width: text.length * 10 }),
       createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       createLinearGradient: () => ({ addColorStop() {} }),
       createRadialGradient: () => ({ addColorStop() {} }),
@@ -134,9 +137,10 @@ for (const pointerType of ['touch', 'mouse']) {
 
 test('card controls advance once per reveal, and the last card returns to the packs', async () => {
   let completed = 0
+  const deal = draw(0, () => 0.98)
   const view = render(
     <Deck
-      cards={draw(0)}
+      cards={deal}
       sound={new PackSound()}
       likes={[]}
       like={() => {}}
@@ -145,13 +149,24 @@ test('card controls advance once per reveal, and the last card returns to the pa
     />,
   )
   for (let i = 1; i <= 5; i++) {
-    assert.ok(view.container.querySelector('.sp-front .sp-trait-frame'))
+    const card = deal[i - 1]
+    const face = view.container.querySelector('.sp-front .sp-trait-frame')!
+    assert.equal(face.getAttribute('data-rarity'), card.rank)
+    assert.equal(face.querySelector('svg')?.getAttribute('aria-label'), card.rank + '，' + card.traits.join('、'))
+    assert.equal(face.querySelector('canvas')?.width, 144)
+    assert.equal(face.closest('.sp-front')?.getAttribute('aria-hidden'), 'true')
+    assert.equal(view.container.querySelector('.card-caption'), null)
+    assert.equal(view.queryByLabelText('收藏卡牌'), null)
     const next = view.getByRole('button', { name: i === 5 ? '下一包' : '下一张' })
     assert.equal(next.hasAttribute('disabled'), true)
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 155))
     })
     assert.ok(view.getByText(i + ' / 5'))
+    assert.ok(view.getByText(card.name))
+    assert.ok(view.getByLabelText('收藏卡牌'))
+    assert.equal(view.container.querySelector('.sp-counter span')?.textContent,
+      [card.pack.name, card.rank, card.name, ...card.traits].join(' '))
     assert.equal(next.hasAttribute('disabled'), false)
     await act(async () => {
       if (i === 2) {
@@ -905,7 +920,7 @@ test('swipes from the binding margin and backdrop clicks never close the album',
   let closed = 0
   const ui = render(
     <Album
-      owned={[0]}
+      owned={[1]}
       likes={[]}
       sound={new PackSound()}
       like={() => {}}
@@ -915,7 +930,7 @@ test('swipes from the binding margin and backdrop clicks never close the album',
   const dialog = ui.getByRole('dialog', { name: '卡册' })
   fireEvent.click(ui.getByLabelText('翻开封面'))
   tick()
-  const card = ui.getByLabelText(/彗尾/)
+  const card = ui.getByLabelText(/杰克·威尔斯/)
   for (const kind of ['mouse', 'touch']) {
     for (const zone of ['.shelf', '.sp-desk', '.sp-book']) {
       const start = dialog.querySelector<HTMLElement>(zone)!
@@ -927,7 +942,7 @@ test('swipes from the binding margin and backdrop clicks never close the album',
       fireEvent.click(start, { detail: 1 })
       tick()
       assert.equal(closed, 0, kind + ' ' + zone)
-      assert.ok(ui.getByText('1 / 5'))
+      assert.ok(ui.getByText('1 / 10'))
       assert.equal(ui.queryByLabelText('返回卡册'), null)
     }
   }
@@ -947,10 +962,10 @@ test('album keeps the selected series and restores the spread after removing the
   mockDialog()
   const sound = new PackSound()
   function Collection() {
-    const [likes, setLikes] = React.useState([16])
+    const [likes, setLikes] = React.useState([17])
     return (
       <Album
-        owned={[0, 16]}
+        owned={[1, 17]}
         likes={likes}
         sound={sound}
         like={(id) => setLikes(likes.filter((n) => n !== id))}
@@ -962,26 +977,26 @@ test('album keeps the selected series and restores the spread after removing the
   assert.ok(ui.getByText('封面'))
   fireEvent.click(ui.getByLabelText('翻开封面'))
   tick()
-  assert.ok(ui.getByText('1 / 5'))
+  assert.ok(ui.getByText('1 / 10'))
   fireEvent.click(ui.getByLabelText('下一页'))
   tick()
-  assert.ok(ui.getByText('2–3 / 5'))
-  fireEvent.click(ui.getByLabelText('四宫格'))
   assert.ok(ui.getByText('2–3 / 10'))
+  fireEvent.click(ui.getByLabelText('四宫格'))
+  assert.ok(ui.getByText('2–3 / 16'))
   fireEvent.click(ui.getByLabelText('下一页'))
   tick()
-  assert.ok(ui.getByText('4–5 / 10'))
+  assert.ok(ui.getByText('4–5 / 16'))
   fireEvent.click(ui.getByLabelText('只看收藏'))
   assert.equal(ui.container.querySelectorAll('.pocket-card').length, 1)
-  fireEvent.click(ui.getByLabelText(/浪花/))
+  fireEvent.click(ui.getByLabelText(/雷神/))
   assert.ok(ui.getByText('NO. 017'))
   assert.ok(ui.container.querySelector('.detail .sp-trait-frame'))
   fireEvent.click(ui.getByLabelText('取消收藏'))
   fireEvent.click(ui.getByLabelText('返回卡册'))
   assert.ok(ui.getByText(/点亮卡牌/))
   fireEvent.click(ui.getByLabelText('只看收藏'))
-  assert.ok(ui.getByText('4–5 / 10'))
-  assert.ok(ui.getByLabelText(/浪花/))
+  assert.ok(ui.getByText('4–5 / 16'))
+  assert.ok(ui.getByLabelText(/雷神/))
   assert.ok(ui.container.querySelector('.pocket-card .sp-trait-frame'))
   assert.equal(ui.container.querySelectorAll('.pocket-card > svg').length, 0)
 })
@@ -1100,25 +1115,57 @@ test('the last sleeve turns over a fixed lining before the board can close', () 
   assert.ok(ui.getByText('封底'))
 })
 
-test('album keeps empty slots empty behind the last sleeve and preserves both boards across density changes', () => {
+test('album retains the final four portraits beside the back lining at either density', () => {
   mockDialog()
-  const ui = render(<Album owned={[32]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
-  const click = (name:string) => {
+  const ui = render(<Album owned={[61]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
+  const click = (name: string) => {
     fireEvent.click(ui.getByLabelText(name))
     tick()
   }
-  for (let i=0;i<4;i++) click('下一页')
-  assert.ok(ui.getByText('封底内侧'))
-  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 9)
-  assert.equal(ui.container.querySelector('.sp-back'), null)
-  click('四宫格')
+  for (let i = 0; i < 6; i++) click('下一页')
   assert.ok(ui.getByText('10 / 10'))
-  assert.ok(ui.getByLabelText('合上封底'))
+  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 5)
+  assert.equal(ui.container.querySelector('.sp-back'), null)
+  assert.ok(ui.getByLabelText(/空条徐伦/))
+  click('四宫格')
+  assert.ok(ui.getByText('16 / 16'))
+  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 0)
+  assert.ok(ui.getByLabelText(/空条徐伦/))
   click('合上封底')
   click('九宫格')
   assert.ok(ui.getByText('封底'))
   click('翻开封底')
-  assert.ok(ui.getByText('封底内侧'))
+  assert.ok(ui.getByText('10 / 10'))
+  assert.ok(ui.getByLabelText('合上封底'))
+})
+
+test('the binder and replayable detail show the same edition, including both Luffy forms', () => {
+  mockDialog()
+  const ui = render(<Album owned={[25, 26, 37]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
+  const next = () => { fireEvent.click(ui.getByLabelText('下一页')); tick() }
+  next()
+  next()
+  next()
+  for (const card of library.filter((card) => card.name.includes('路飞'))) {
+    const pocket = ui.getByRole('button', { name: new RegExp(card.name) })
+    const appearance = card.rank + '，' + card.traits.join('、')
+    assert.ok(within(pocket).getByLabelText(appearance))
+    fireEvent.click(pocket)
+    const detail = within(ui.container.querySelector<HTMLElement>('.detail')!)
+    assert.ok(detail.getByLabelText(appearance))
+    assert.ok(detail.getByText(card.story))
+    const canvas = ui.container.querySelector('.detail canvas')
+    fireEvent.click(detail.getByLabelText('播放招牌动作 ' + card.portrait.gesture))
+    assert.notEqual(ui.container.querySelector('.detail canvas'), canvas)
+    fireEvent.click(detail.getByLabelText('返回卡册'))
+    assert.equal(document.activeElement, pocket)
+  }
+  next()
+  assert.ok(ui.getByLabelText(/马歇尔·D·蒂奇/))
+  fireEvent.click(ui.getByLabelText('四宫格'))
+  assert.ok(ui.getByText('8–9 / 16'))
+  next()
+  assert.ok(ui.getByLabelText(/马歇尔·D·蒂奇/))
 })
 
 function mockPreviewRandom(t: TestContext, seed: number) {
@@ -1408,4 +1455,302 @@ test('an enlarged study mirrors the selected animation and its frame settings', 
   assert.ok(ui.getByRole('button', { name: '放大 帕南·帕尔默' }).matches('[data-raw="true"]'))
   ui.unmount()
   assert.equal(frames.size, 0)
+})
+
+test('a skipped reveal never starts a signature or publishes its identity', async (t) => {
+  const { expectPose, addTime } = portraitClock(t)
+  const cards = [library[0], library[25]]
+  const ui = render(
+    <Deck cards={cards} sound={new PackSound()} likes={[]} like={() => {}} reduced={false} done={() => {}} />,
+  )
+  const first = ui.getByLabelText('翻到下一张')
+  Object.defineProperty(first, 'offsetWidth', { value: 300 })
+  await act(async () => {
+    pointer(first, 'pointerdown', 260, 0)
+    pointer(first, 'pointermove', 80, 42)
+    assert.equal(ui.container.querySelector('.card-caption'), null)
+    assert.equal(frames.size, 0)
+  })
+  const canvas = ui.container.querySelector<HTMLCanvasElement>('.sp-front canvas')!
+  const { portrait } = cards[1]
+  assert.ok(ui.getByText('2 / 2'))
+  assert.equal(ui.container.querySelector('.sp-counter span')?.textContent, '')
+  expectPose(canvas, portrait, 'idle', portrait.timing.idle.still)
+  await act(async () => {
+    const { delay, duration, settle } = motion.flip
+    await new Promise((resolve) => setTimeout(resolve, delay + duration + settle + 30))
+  })
+  const { signature } = portrait.timing
+  const peak = signature.still * 1000 / signature.fps
+  addTime(peak + 1)
+  expectPose(canvas, portrait, 'signature', signature.still)
+  addTime(signature.frames * 1000 / signature.fps - peak)
+  expectPose(canvas, portrait, 'idle', 0)
+  assert.equal(frames.size, 1)
+  ui.unmount()
+  assert.equal(frames.size, 0)
+})
+
+test('reduced-motion detail toggles the selected key pose without animating the binder', () => {
+  mockDialog()
+  const previous = window.matchMedia
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} } as MediaQueryList)
+  try {
+    const ui = render(<Album owned={[1]} likes={[]} sound={new PackSound()} like={() => {}} close={() => {}} />)
+    fireEvent.click(ui.getByLabelText('翻开封面'))
+    fireEvent.click(ui.getByLabelText(/杰克·威尔斯/))
+    assert.equal(frames.size, 0)
+    fireEvent.click(ui.getByText(library[0].portrait.gesture))
+    assert.equal(frames.size, 0)
+    fireEvent.click(ui.getByText('返回待机'))
+    assert.ok(ui.getByText(library[0].portrait.gesture))
+    assert.equal(frames.size, 0)
+  } finally {
+    window.matchMedia = previous
+  }
+})
+
+function inspector(reduced = false) {
+  const view = render(<CardInspector reduced={reduced}><b>正面</b></CardInspector>)
+  const card = view.getByLabelText('查看卡背')
+  Object.defineProperties(card, { offsetWidth: { value: 360 }, offsetHeight: { value: 400 } })
+  const solid = card.querySelector<HTMLElement>('.sp-inspector-solid')!
+  return { view, card, solid }
+}
+
+for (const pointerType of ['touch', 'mouse']) {
+  test(pointerType + ' inspects both sides, follows tilt, ignores a second pointer and settles once', () => {
+    const { view, card, solid } = inspector()
+    const start = { pointerType, pointerId: 7, clientX: 280, clientY: 100 }
+    const end = { ...start, clientX: 100, clientY: 180 }
+    assert.ok(card.querySelector('.sp-inspector-back .sp-back'))
+    assert.equal(card.style.aspectRatio, String(cardGeometry.ratio))
+    fireEvent.pointerDown(card, start)
+    fireEvent.pointerMove(card, { ...end, clientX: 190 })
+    assert.match(solid.style.transform, /rotateX\(-18deg\) rotateY\(-60deg\)/)
+    const tilted = solid.style.transform
+    fireEvent.pointerDown(card, { ...end, pointerId: 8, isPrimary: false })
+    fireEvent.pointerUp(card, { ...start, pointerId: 8 })
+    assert.equal(solid.style.transform, tilted)
+    fireEvent.pointerMove(card, end)
+    assert.match(solid.style.transform, /rotateY\(-120deg\)/)
+    fireEvent.pointerUp(card, end)
+    fireEvent.lostPointerCapture(card, end)
+    fireEvent.click(card, { detail: 1 })
+    tick()
+    assert.match(solid.style.transform, /rotateX\(0deg\) rotateY\(-180deg\)/)
+    assert.equal(card.dataset.side, 'back')
+    assert.equal(view.getByText('正面').parentElement?.getAttribute('aria-hidden'), 'true')
+    fireEvent.pointerDown(card, end)
+    fireEvent.pointerMove(card, start)
+    fireEvent.pointerUp(card, start)
+    tick()
+    assert.equal(card.dataset.side, 'front')
+    assert.match(solid.style.transform, /rotateY\(0deg\)/)
+    fireEvent.pointerDown(card, start)
+    fireEvent.pointerUp(card, start)
+    fireEvent.click(card, { detail: 1 })
+    tick()
+    assert.equal(card.dataset.side, 'back')
+    assert.equal(frames.size, 0)
+  })
+}
+
+test('inspection handles drag reversal, lost capture, keyboard flips and mid-turn cleanup', () => {
+  const { card, view, solid } = inspector()
+  for (const end of ['pointercancel', 'lostpointercapture', 'reverse']) {
+    fireEvent.pointerDown(card, { clientX: 10 })
+    fireEvent.pointerMove(card, { clientX: 235, clientY: -320 })
+    assert.match(solid.style.transform, /rotateX\(40deg\)/)
+    if (end === 'pointercancel') fireEvent.pointerCancel(card)
+    if (end === 'lostpointercapture') fireEvent.lostPointerCapture(card)
+    fireEvent.pointerUp(card, { clientX: 10 })
+    tick()
+    assert.equal(card.dataset.side, 'front')
+    assert.match(solid.style.transform, /rotateX\(0deg\) rotateY\(0deg\)/)
+  }
+  fireEvent.keyDown(card, { key: 'ArrowLeft' })
+  assert.equal(card.dataset.side, 'back')
+  tick(performance.now() + 120)
+  const interrupted = solid.style.transform
+  assert.doesNotMatch(interrupted, /rotateY\((-180|0)deg\)/)
+  fireEvent.pointerDown(card, { clientX: 120 })
+  assert.equal(frames.size, 0)
+  assert.equal(solid.style.transform, interrupted)
+  fireEvent.pointerCancel(card)
+  tick()
+  assert.equal(card.dataset.side, 'back')
+  fireEvent.click(card)
+  assert.equal(card.dataset.side, 'front')
+  assert.equal(frames.size, 1)
+  view.unmount()
+  assert.equal(frames.size, 0)
+})
+
+test('reduced-motion inspection turns directly on release, without tilting or extra frames', () => {
+  const { card, solid } = inspector(true)
+  const start = solid.style.transform
+  fireEvent.pointerDown(card, { clientX: 10 })
+  fireEvent.pointerMove(card, { clientX: 200, clientY: 100 })
+  assert.equal(solid.style.transform, start)
+  fireEvent.pointerUp(card, { clientX: 200, clientY: 100 })
+  assert.equal(card.dataset.side, 'back')
+  assert.match(solid.style.transform, /rotateX\(0deg\) rotateY\(180deg\)/)
+  fireEvent.click(card)
+  assert.equal(card.dataset.side, 'front')
+  assert.equal(frames.size, 0)
+})
+
+test('album rotates only the enlarged card and preserves the current page and focus', () => {
+  mockDialog()
+  let likes = 0
+  const ui = render(<Album owned={[1]} likes={[]} sound={new PackSound()} like={() => likes++} close={() => assert.fail()} />)
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
+  const original = ui.getByLabelText(/杰克·威尔斯/)
+  fireEvent.click(original)
+  const card = ui.getByLabelText('查看卡背')
+  fireEvent.keyDown(card, { key: 'ArrowRight' })
+  tick()
+  assert.ok(ui.getByLabelText('翻到正面'))
+  assert.equal(ui.container.querySelector('.sp-sleeves .sp-back'), null)
+  assert.equal(likes, 0)
+  fireEvent.click(ui.getByLabelText('收藏卡牌'))
+  assert.equal(likes, 1)
+  assert.ok(ui.getByLabelText('翻到正面'))
+  fireEvent.click(ui.getByLabelText('返回卡册'))
+  assert.equal(document.activeElement, original)
+  assert.ok(ui.getByText('1 / 10'))
+  fireEvent.click(original)
+  assert.ok(ui.getByLabelText('查看卡背'))
+})
+
+test('binder preview inspects the exact same sample without advancing a page', (t) => {
+  mockDialog()
+  const hash = window.location.hash
+  window.location.hash = '#binder'
+  t.after(() => { window.location.hash = hash })
+  const ui = render(<Gallery />)
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
+  const slot = ui.container.querySelector<HTMLElement>('[data-slot="1-1"]')!
+  const sample = previewCard(slot)
+  fireEvent.click(slot)
+  const dialog = ui.getByRole('dialog', { name: sample.name })
+  assert.deepEqual(previewCard(dialog), sample)
+  fireEvent.click(within(dialog).getByLabelText('查看卡背'))
+  tick()
+  assert.ok(within(dialog).getByLabelText('翻到正面'))
+  assert.ok(ui.getByText('1 / 5'))
+})
+
+test('cover pairs select matching game prints and catalog subsets without rolling a pack', (t) => {
+  const hash = window.location.hash
+  window.location.hash = '#covers'
+  t.after(() => { window.location.hash = hash })
+  const ui = render(<Gallery />)
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const packs = [...new Set(library.map((c) => c.pack))]
+  assert.equal(ui.container.querySelectorAll('.sp-series-cover').length, 5)
+  const effects = ['星光', '花瓣', '气泡', '火花', '月牙']
+  for (const [i, pack] of packs.entries()) {
+    assert.ok(ui.container.querySelector('.sp-night .sp-sky'))
+    const art = ui.getByLabelText('查看' + pack.name + '图鉴')
+    assert.ok(within(art).getByText('0 / ' + pack.entries.length))
+    click('试撕' + pack.name + '卡包')
+    assert.equal(window.location.hash, '#pack')
+    assert.ok(ui.getByLabelText('撕开' + pack.name + '卡包顶部封条'))
+    assert.equal(ui.getByLabelText(pack.name).getAttribute('aria-pressed'), 'true')
+    assert.equal(ui.getByLabelText('粒子样式').selectedOptions[0].text, effects[i])
+    if (i === 0) {
+      click('半开预览')
+      assert.ok(ui.getByText('撕口保持在 55%'))
+      click('恢复手动')
+      fireEvent.change(ui.getByLabelText('粒子样式'), { target: { value: '5' } })
+      const seal = ui.getByLabelText(/顶部封条/)
+      fireEvent.pointerDown(seal)
+      fireEvent.pointerUp(seal)
+      assert.ok(ui.container.querySelector('.sp-gold-burst'))
+      tick()
+      assert.ok(ui.getByText(/已撕开/))
+    }
+    click('封面')
+    click('查看' + pack.name + '图鉴')
+    assert.equal(window.location.hash, '#catalog')
+    assert.equal(ui.getByLabelText('作品').value, pack.name)
+    assert.equal(ui.container.querySelectorAll('.catalog-grid button').length, pack.entries.length)
+    click('封面')
+  }
+})
+
+test('catalog shows all fixed editions, filters, rotates and replays without a favorite control', (t) => {
+  mockDialog()
+  const hash = window.location.hash
+  window.location.hash = '#catalog'
+  t.after(() => { window.location.hash = hash })
+  const ui = render(<Gallery />)
+  const tiles = () => [...ui.container.querySelectorAll<HTMLElement>('.catalog-grid button')]
+  const change = (name: string, value: string) => fireEvent.change(ui.getByLabelText(name), { target: { value } })
+  assert.equal(tiles().length, library.length)
+  for (const card of library) {
+    const tile = ui.getByLabelText([card.serial, card.pack.name, card.rank, card.name, ...card.traits].join(' '))
+    assert.ok(within(tile).getByLabelText(card.rank + '，' + card.traits.join('、')))
+  }
+  change('搜索角色或卡号', '路飞')
+  assert.equal(tiles().length, 2)
+  change('花色', '长剑')
+  assert.equal(tiles().length, 1)
+  change('稀有度', 'SSR')
+  assert.equal(tiles().length, 0)
+  assert.ok(ui.getByText(/没有匹配的卡片/))
+  fireEvent.click(ui.getByText('重置'))
+  change('搜索角色或卡号', '026')
+  const [tile] = tiles()
+  fireEvent.click(tile)
+  const inspector = within(ui.getByRole('dialog', { name: '蒙奇·D·路飞（五档）' }))
+  assert.equal(inspector.queryByLabelText('收藏卡牌'), null)
+  fireEvent.click(inspector.getByLabelText('查看卡背'))
+  tick()
+  assert.ok(inspector.getByLabelText('翻到正面'))
+  fireEvent.click(inspector.getByLabelText('播放招牌动作 踏云弹拳'))
+  assert.ok(inspector.getByLabelText('查看卡背'))
+  fireEvent.click(inspector.getByLabelText('返回图鉴'))
+  assert.equal(tiles().length, 1)
+})
+
+test('NightSky sizes the background to its host and disconnects on unmount', () => {
+  const previous = globalThis.ResizeObserver
+  const paints: number[][] = []
+  let resize: () => void
+  let disconnected = false
+  globalThis.ResizeObserver = class {
+    constructor(callback: () => void) { resize = callback }
+    observe() {}
+    disconnect() { disconnected = true }
+  } as unknown as typeof ResizeObserver
+  try {
+    const draw = (width: number, height: number) => {
+      paints.push([width, height])
+      return document.createElement('canvas')
+    }
+    const ui = render(<NightSky draw={draw} reduced />)
+    const sky = ui.container.querySelector<HTMLElement>('.sp-sky')!
+    assert.equal(sky.dataset.reduced, 'true')
+    const canvas = sky.querySelector('canvas')!
+    Object.defineProperties(canvas, {
+      clientWidth: { value: 390, configurable: true },
+      clientHeight: { value: 650, configurable: true },
+    })
+    resize!()
+    Object.defineProperties(canvas, {
+      clientWidth: { value: 980 },
+      clientHeight: { value: 720 },
+    })
+    resize!()
+    assert.deepEqual(paints, [[390, 650], [980, 720]])
+    ui.unmount()
+    assert.equal(disconnected, true)
+  } finally {
+    globalThis.ResizeObserver = previous
+  }
 })

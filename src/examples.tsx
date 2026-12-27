@@ -1,11 +1,17 @@
+import { Catalog, CoverGallery } from './EditionGallery'
+import { packPrints } from './Pack'
+import { sky } from './art/scenery'
 import { PortraitArtwork, PortraitStudy } from './PortraitStudy'
 import { deal, rarities, suits, type FrameChoice, type PreviewCard } from './previewCards'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
+  GalleryVerticalEnd,
+  LibraryBig,
   Layers3,
   PackageOpen,
   RotateCcw,
+  X,
   Sparkles,
   Blend,
   Heart,
@@ -17,6 +23,7 @@ import {
 import {
   ActionButton,
   CardBinder,
+  CardInspector,
   CardStack,
   CardBack,
   PawMark,
@@ -29,7 +36,7 @@ import {
   StatRadar,
   TraitFrame,
   TraitGem,
-  packGeometry,
+  NightSky,
   fountains,
   useReducedMotion,
   type Offset,
@@ -39,6 +46,16 @@ import {
 } from './ui'
 
 const sections = [
+  {
+    name: '封面',
+    icon: GalleryVerticalEnd,
+    info: '点卡包试撕，点卡册扉页查看该系列的正式卡片。',
+  },
+  {
+    name: '图鉴',
+    icon: LibraryBig,
+    info: '按作品、稀有度和花色筛选正式卡片。点开后可旋转、翻面或播放招牌动作。',
+  },
   {
     name: '卡堆',
     icon: Layers3,
@@ -53,7 +70,7 @@ const sections = [
   {
     name: '卡册',
     icon: BookOpen,
-    info: '翻页查看随机搭配的角色卡，回翻保留原位。点重新演示可换一本。',
+    info: '点卡片查看详情，拖动旋转，轻点翻面。回翻保留原位。',
   },
   { name: '控件', icon: Sparkles, info: '尝试收藏按钮、进度指示、属性图和星屑反馈。' },
   {
@@ -96,7 +113,9 @@ function StackDemo({
       getKey={(s) => s.id}
       getLabel={(s) => s.portrait.name}
       getReveal={(s) => modes[s.id]}
-      renderFront={(s) => <SampleCard sample={s} reduced={reduced} foil={modes[s.id] === 'foil'} />}
+      renderFront={(s, revealed) => (
+        <SampleCard sample={s} reduced={reduced || !revealed} foil={modes[s.id] === 'foil'} />
+      )}
       renderBack={() => <CardBack />}
       onDismiss={(s, v) => report(s.portrait.name + ' · ' + direction(v))}
       finishLabel="再来一轮"
@@ -147,44 +166,6 @@ function BackDemo({ reduced }: PreviewProps) {
       </div>
     </div>
   )
-}
-
-// A 1× print generated without the game's art pipeline. The sample uses
-// the same seam and renderer as the game's 2× illustrations.
-function createSample() {
-  const { width, height, seam } = packGeometry
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')!
-  const fill = ctx.createLinearGradient(0, 0, width, height)
-  ;['#4620a6', '#9779ff', '#4236b5', '#1c194b'].forEach((color, i) => fill.addColorStop(i / 3, color))
-  ctx.fillStyle = fill
-  ctx.fillRect(0, 0, width, height)
-  for (let x = 0; x < width; x += 5) {
-    ctx.fillStyle = '#fff6'
-    ctx.fillRect(x, 0, 2, seam - 12)
-    ctx.fillRect(x, height - seam + 12, 2, seam - 12)
-  }
-  ctx.translate(width / 2, height / 2)
-  // Fit the rosette between the title and the lower seal as the card ratio changes.
-  const radius = Math.min(width * 0.4, (height - 2 * seam) / 2 - 46)
-  ctx.save()
-  ctx.scale(radius / 129, radius / 129)
-  ctx.strokeStyle = '#fff5cf'
-  for (let i = 0; i < 32; i++) {
-    ctx.rotate(Math.PI / 16)
-    ctx.beginPath()
-    ctx.ellipse(30, 0, 99, 30, 0, 0, 2 * Math.PI)
-    ctx.stroke()
-  }
-  ctx.restore()
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#fff'
-  ctx.font = 'bold 19px monospace'
-  ctx.fillText('FORM  /  01', 0, seam + 31 - height / 2)
-  ctx.fillText('✦   ✦   ✦', 0, height / 2 - seam - 14)
-  return { id: 'form', label: '几何样本', front: canvas }
 }
 
 function direction(offset?: Offset) {
@@ -266,9 +247,11 @@ const effects = [
   ['金色星爆', fountains.gold],
 ] as const
 
-function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void }) {
-  const print = useMemo(createSample, [])
-  const [effect, setEffect] = useState(0)
+function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => void; initial: number }) {
+  const prints = useMemo(packPrints, [])
+  const [selected, choose] = useState(initial)
+  const [effect, setEffect] = useState<number | null>(null)
+  const active = effect ?? effects.findIndex(([, style]) => style === prints[selected].effect)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [round, restart] = useState(0)
@@ -276,9 +259,16 @@ function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void })
     <div className="specimen tear-demo">
       <PackOpener
         key={round}
-        prints={[{ ...print, effect: effects[effect][1] }]}
+        prints={effect === null ? prints : prints.map((print, i) =>
+          i === selected ? { ...print, effect: effects[active][1] } : print,
+        )}
+        selected={selected}
+        onSelect={(i) => {
+          choose(i)
+          setEffect(null)
+        }}
         reduced={reduced}
-        goldBurst={effects[effect][1] === fountains.gold}
+        goldBurst={effects[active][1] === fountains.gold}
         previewProgress={preview ? 0.55 : undefined}
         hint={preview ? '撕口保持在 55%' : '点按顶部封条或向右撕开'}
         onStart={() => setBusy(true)}
@@ -292,7 +282,7 @@ function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void })
         <select
           className="sp-control sp-pill"
           aria-label="粒子样式"
-          value={effect}
+          value={active}
           onChange={(e) => setEffect(Number(e.target.value))}
           disabled={busy}
         >
@@ -317,14 +307,26 @@ function TearDemo({ reduced, opened }: { reduced: boolean; opened: () => void })
 }
 
 function BinderDemo({ reduced }: PreviewProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [detail, inspect] = useState<PreviewCard | null>(null)
+  useEffect(() => {
+    if (detail) dialog.current?.showModal()
+  }, [detail])
   const [page, go] = useState(-1)
   const [pages] = useState(() => {
     const cards = deal(20)
     return Array.from({ length: 5 }, (_, i) =>
       cards.slice(i * 4, i * 4 + 4).map((sample, j) => (
-        <div key={sample.id} data-slot={`${i + 1}-${j + 1}`}>
+        <button
+          type="button"
+          className="sp-control binder-sample"
+          key={sample.id}
+          data-slot={`${i + 1}-${j + 1}`}
+          aria-label={'查看 ' + sample.portrait.name}
+          onClick={() => inspect(sample)}
+        >
           <SampleCard sample={sample} reduced />
-        </div>
+        </button>
       )),
     )
   })
@@ -337,8 +339,30 @@ function BinderDemo({ reduced }: PreviewProps) {
         onPageChange={go}
         reduced={reduced}
         cover={null}
-        shortcuts
+        shortcuts={!detail}
       />
+      <dialog
+        ref={dialog}
+        className="sample-detail"
+        aria-label={detail?.portrait.name}
+        onClose={() => inspect(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close()
+        }}
+      >
+        {detail && (
+          <div>
+            <RoundButton aria-label="返回卡册" onClick={() => dialog.current?.close()}>
+              <X />
+            </RoundButton>
+            <CardInspector reduced={reduced}>
+              <SampleCard sample={detail} reduced={reduced} />
+            </CardInspector>
+            <strong>{detail.portrait.name}</strong>
+            <span>拖动旋转，轻点翻面</span>
+          </div>
+        )}
+      </dialog>
     </div>
   )
 }
@@ -401,10 +425,11 @@ function FrameOptions({
   )
 }
 
-const links = ['#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
+const links = ['#covers', '#catalog', '#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
 function currentPage() {
   const hash = window.location.hash
-  return Math.max(0, links.indexOf(hash === '#portraits' ? '#portrait' : hash))
+  const index = links.indexOf(hash === '#portraits' ? '#portrait' : hash)
+  return index < 0 ? links.indexOf('#stack') : index
 }
 
 export function Gallery() {
@@ -412,6 +437,8 @@ export function Gallery() {
   const [frame, setFrame] = useState(initialFrame)
   const [fitting, setFitting] = useState(initialFrame)
   const active = links[page]
+  const [series, selectSeries] = useState<number>()
+  const night = ['#pack', '#covers', '#catalog', '#binder', '#stack'].includes(active)
   const [version, reset] = useState(0)
   const [event, report] = useState('')
   const [simple, toggle] = useState(false)
@@ -428,7 +455,8 @@ export function Gallery() {
     reset((n) => n + 1)
     report('')
   }
-  function choose(i: number) {
+  function choose(i: number, index?: number) {
+    selectSeries(index)
     window.location.replace(links[i])
     setPage(i)
     replay()
@@ -473,9 +501,17 @@ export function Gallery() {
           </RoundButton>
         </div>
       </aside>
-      <main key={page + '-' + version} className="stage" data-reduced={reduced}>
+      <main key={page + '-' + version} className={night ? 'stage sp-night' : 'stage'} data-reduced={reduced}>
+        {night && <NightSky draw={sky} reduced={reduced} />}
+        {active === '#covers' && (
+          <CoverGallery
+            tear={(i) => choose(links.indexOf('#pack'), i)}
+            browse={(i) => choose(links.indexOf('#catalog'), i)}
+          />
+        )}
+        {active === '#catalog' && <Catalog initial={series} reduced={reduced} />}
         {active === '#stack' && <StackDemo reduced={reduced} report={report} replay={replay} />}
-        {active === '#pack' && <TearDemo reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
+        {active === '#pack' && <TearDemo initial={series ?? 0} reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
         {active === '#reveal' && <RevealDemo reduced={reduced} />}
         {active === '#binder' && <BinderDemo reduced={reduced} />}
         {active === '#controls' && <ControlDemo reduced={reduced} />}

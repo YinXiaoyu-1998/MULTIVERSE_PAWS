@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { packs } from './game'
+import { packs } from './editions'
 import { wrapper, wrapperBack } from './art/print'
 import { PackOpener, fountains, type FountainStyle } from './ui'
 import type { PackSound } from './sound'
@@ -10,6 +10,16 @@ const effects: Record<string, FountainStyle> = {
   水: fountains.bubbles,
   日: fountains.embers,
   月: fountains.moons,
+}
+
+export function packPrints() {
+  return packs.map((pack, i) => ({
+    id: pack.id,
+    label: pack.name,
+    effect: effects[pack.type],
+    front: wrapper(i),
+    back: wrapperBack(i),
+  }))
 }
 
 type Props = {
@@ -23,17 +33,7 @@ type Props = {
 }
 
 export function Pack({ set, sound, choose, onOpen, onStart, reduced, goldBurst }: Props) {
-  const prints = useMemo(
-    () =>
-      packs.map((pack, i) => ({
-        id: i,
-        label: pack.name,
-        effect: effects[pack.type],
-        front: wrapper(i),
-        back: wrapperBack(i),
-      })),
-    [],
-  )
+  const prints = useMemo(packPrints, [])
   return (
     <PackOpener
       prints={prints}

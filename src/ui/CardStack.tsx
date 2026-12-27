@@ -28,9 +28,10 @@ export type CardStackProps<T> = MotionOptions & {
   getKey: (item: T) => Key
   getLabel: (item: T) => string
   getReveal?: (item: T) => Reveal
-  renderFront: (item: T) => ReactNode
+  /** Revealed after the common flip completes, and held through dismissal. */
+  renderFront: (item: T, revealed: boolean) => ReactNode
   renderBack: (item: T) => ReactNode
-  renderAccessory?: (item: T) => ReactNode
+  renderAccessory?: (item: T, revealed: boolean) => ReactNode
   onDismiss?: (item: T, offset: Offset | undefined) => void
   onComplete: () => void
   nextLabel?: string
@@ -38,6 +39,7 @@ export type CardStackProps<T> = MotionOptions & {
   finishAriaLabel?: string
 }
 
+type Phase = 'revealing' | 'ready' | 'leaving' | 'skipping' | 'finished'
 type Drag = Offset & { id: number; width: number; dist: number; canTap: boolean; trail: SwipeTrail }
 
 // A new key starts a new sequence. Empty decks have no active controls.
@@ -65,9 +67,10 @@ function Sequence<T>({
 }: CardStackProps<T>) {
   const [index, setIndex] = useState(0)
   const [seed] = useState(Math.random)
-  const [phase, setPhase] = useState<'revealing' | 'ready' | 'leaving' | 'finished'>('revealing')
+  const [phase, setPhase] = useState<Phase>('revealing')
   const ready = phase === 'ready'
-  const leaving = phase === 'leaving'
+  const leaving = phase === 'leaving' || phase === 'skipping'
+  const revealed = ready || phase === 'leaving'
   const front = useRef<HTMLButtonElement>(null)
   const drag = useRef<Drag | null>(null)
   const exit = useRef<Animation | null>(null)
@@ -115,7 +118,7 @@ function Sequence<T>({
     if (exit.current || !el || drag.current) return
     sound?.unlock()
     sound?.play('swipe')
-    setPhase('leaving')
+    setPhase(ready ? 'leaving' : 'skipping')
     const collect = last && !offset
     const initial = { transform: el.style.transform || 'none', opacity: 1 }
     const frames: Keyframe[] = reduced
@@ -267,10 +270,10 @@ function Sequence<T>({
           }}
         >
           <CardReveal kind={kind} back={renderBack(item)} reduced={reduced} announcing={ready}>
-            {renderFront(item)}
+            {renderFront(item, revealed)}
           </CardReveal>
         </button>
-        {renderAccessory && <div className="sp-accessory">{renderAccessory(item)}</div>}
+        {renderAccessory && <div className="sp-accessory">{renderAccessory(item, revealed)}</div>}
         {leaving && last && !reduced && <Stardust />}
       </div>
       <ActionButton

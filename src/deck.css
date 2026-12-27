@@ -1,105 +1,37 @@
+@import './edition.css';
+
 .browsing:after {
   position: absolute;
   content: '';
   inset: 0;
   pointer-events: none;
-  background: #f5f6ffba;
+  background: #02020463;
   z-index: -1;
 }
-.study {
-  --sp-paper: #fffdf6;
-}
-.study {
-  position: relative;
-  width: var(--sp-card);
-  transition: margin 0.3s;
-  container-type: inline-size;
-}
-.illustration canvas,
 .shelf canvas {
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
 }
-.illustration canvas {
-  display: block;
-  object-fit: cover;
-  object-position: center 9%;
+.browsing .sp-stack {
+  margin-bottom: calc(var(--sp-card) * 0.11 + 30px);
 }
-.face {
-  display: grid;
-  grid-template-rows: 45% minmax(0, 1fr);
-  height: 100%;
-  background: var(--sp-paper, #fffdf6);
-  --sp-paper: #fffdf6;
-  --sp-accent: var(--sp-enamel);
-  text-align: left;
-}
-.illustration {
-  position: relative;
-  overflow: hidden;
-  background: #1d1a44;
-}
-.illustration small {
+.card-caption {
   position: absolute;
-  bottom: 2cqw;
-  left: 7cqw;
-  font: 700 3.35cqw monospace;
-  letter-spacing: 0.25cqw;
-  color: white;
-  text-shadow: 1px 1px #13073d;
-}
-.dossier {
-  position: relative;
-  min-height: 0;
-  background: linear-gradient(#fffef9, #f3f2ff), var(--sp-paper);
-  padding: 2cqw 7cqw 6cqw;
-  border-top: 0.55cqw solid var(--sp-enamel);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.identity,
-.data {
+  top: calc(111% + 2px);
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 2.4cqw;
+  justify-content: center;
+  gap: 0.65em;
+  font-size: clamp(14px, 5.1cqw, 22px);
+  line-height: 1.25;
+  white-space: nowrap;
 }
-.identity strong {
-  font-size: 5.8cqw;
-  letter-spacing: 0.45cqw;
-  line-height: 1.05;
-}
-.identity span {
-  margin-left: auto;
-  color: var(--sp-accent);
-  font-size: 3.8cqw;
-  font-weight: 700;
-}
-.dossier p {
-  text-wrap: balance;
-  margin: 1cqw 0 1.2cqw;
-  font-size: 3.7cqw;
-  line-height: 1.45;
-  color: #555271;
-  font-weight: 500;
-}
-.data {
-  margin-bottom: 1.2cqw;
-  justify-content: space-between;
-  color: var(--sp-accent);
-  font-size: 3.65cqw;
-  font-weight: 700;
-}
-.data span:first-child {
-  color: white;
-  background: var(--sp-accent);
-  padding: 0.7cqw 1.6cqw;
-  border-radius: 1.4cqw;
-  letter-spacing: 0.08em;
-}
-.data b {
-  font: 900 4.2cqw system-ui;
+.card-caption small {
+  font: 700 0.68em monospace;
+  color: var(--sp-muted);
+  letter-spacing: 0.04em;
 }
 .sp-round.favorite {
   position: absolute;
@@ -132,6 +64,12 @@
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
+  .browsing .sp-stack {
+    margin-bottom: calc(var(--sp-card) * 0.1 + 23px);
+  }
+  .card-caption {
+    font-size: clamp(12px, 5.5cqw, 16px);
+  }
   .sp-deck .favorite {
     right: -9%;
     bottom: 18%;
@@ -152,7 +90,7 @@ dialog {
   color: #fbfbff;
 }
 dialog::backdrop {
-  background: radial-gradient(ellipse at 45% 34%, #333660ee, #11142afc 86%);
+  background: radial-gradient(ellipse at 45% 34%, #151522f5, #030306fc 86%);
   backdrop-filter: blur(12px);
 }
 .shelf {
@@ -251,7 +189,7 @@ dialog::backdrop {
   gap: 1.4cqw;
   transform: rotate(-2deg);
   background: linear-gradient(110deg, #fffef1, #f8efd8);
-  color: var(--sp-ink);
+  color: #282453;
   padding: 4cqw 5cqw;
   border-radius: 1.1cqw;
   box-shadow: 0 0.6cqw 1.5cqw #0004;
@@ -275,36 +213,6 @@ dialog::backdrop {
   transform: rotate(12deg);
   filter: drop-shadow(0 0 1px #fff) drop-shadow(0 2px 1px #fff) drop-shadow(1px 2px 1px #27132b40);
 }
-.series-card {
-  overflow: hidden;
-  text-align: center;
-  color: #fff;
-  background: #181840;
-  box-shadow: 0 0 0 1px #fbe9a5aa;
-}
-.series-card canvas {
-  position: absolute;
-  inset: 0;
-}
-.series-card strong,
-.series-card span {
-  position: absolute;
-  width: 100%;
-  left: 0;
-  text-shadow:
-    0 1px 2px #0a093e,
-    0 0 6px #171249;
-}
-.series-card strong {
-  top: 54%;
-  font-size: 17cqw;
-  letter-spacing: 0.05em;
-}
-.series-card span {
-  bottom: 8%;
-  font-size: 12cqw;
-  font-weight: 750;
-}
 .missing-card {
   display: flex;
   align-items: center;
@@ -325,31 +233,11 @@ dialog::backdrop {
 .pocket-card {
   display: block;
 }
-.face.compact {
-  grid-template-rows: 69% minmax(0, 1fr);
-}
-.compact .dossier {
-  padding: 1cqw 14cqw 4cqw 7cqw;
-  justify-content: center;
-  gap: 1.4cqw;
-}
-.compact .identity strong {
-  font-size: 10.5cqw;
-}
-.compact .data {
-  justify-content: flex-start;
-  font-size: 5.6cqw;
-  white-space: nowrap;
-  margin: 0;
-}
-.compact .data b {
-  font-size: inherit;
-}
 .pocket-card > svg {
   position: absolute;
   z-index: 1;
   left: 6%;
-  top: 46%;
+  bottom: 8%;
   width: 17cqw;
   height: 17cqw;
   color: #ff578e;
@@ -362,20 +250,9 @@ dialog::backdrop {
   inset: 0;
   display: grid;
   place-items: center;
-  color: var(--sp-ink);
-  background: #070820ac;
+  color: #fff;
+  background: #030308ec;
   backdrop-filter: blur(7px);
-}
-.detail .close {
-  position: absolute;
-  z-index: 1;
-  left: -9%;
-  bottom: 21%;
-  width: clamp(38px, 13cqw, 48px);
-  height: clamp(38px, 13cqw, 48px);
-}
-.study {
-  --sp-card: min(81vw, 74dvh, 488px);
 }
 @media (max-width: 560px) {
   .filter span {
@@ -398,12 +275,6 @@ dialog::backdrop {
   }
 }
 @container (max-width: 140px) {
-  .compact .data {
-    display: none;
-  }
-  .compact .identity strong {
-    font-size: 13cqw;
-  }
   .missing-card span {
     font-size: 12cqw;
   }

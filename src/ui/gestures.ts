@@ -154,3 +154,24 @@ export function shouldTurnPage(
     (distance >= Math.max(24, width * 0.065) && elapsed > 0 && distance / elapsed >= 0.48)
   )
 }
+
+/**
+ * Resolve the stable inspection face after a rotation gesture.
+ * Cancellation wins, invalid input keeps the valid start, a tap advances one
+ * face, and a drag snaps to the nearest 180-degree face in its travel direction.
+ */
+export function inspectionTarget(
+  start: number,
+  yaw: number,
+  tapped: boolean,
+  cancelled: boolean,
+): number {
+  if (!Number.isFinite(start)) return 0
+  const stable = start === 0 ? 0 : start
+  if (cancelled || !Number.isFinite(yaw)) return stable
+  if (tapped) return stable + 180
+
+  const steps = (yaw - stable) / 180
+  const target = stable + (steps < 0 ? Math.ceil(steps - 0.5) : Math.floor(steps + 0.5)) * 180
+  return target === 0 ? 0 : target
+}

@@ -1,4 +1,4 @@
-import { packs } from '../game'
+import { packs } from '../editions'
 import { gradient, pixels, surface } from './pixel'
 
 const ink = '#221847',

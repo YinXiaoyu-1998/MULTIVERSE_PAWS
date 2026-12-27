@@ -2,68 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Grid2X2, Grid3X3, Heart, LockKeyhole, X } from 'lucide-react'
 import {
   CardBinder,
+  SeriesCover,
   CardStack,
   Wordmark,
   CardBack,
   RoundButton,
-  StatRadar,
-  TraitFrame,
-  cardGeometry,
   motion,
   useReducedMotion,
 } from './ui'
 import { kitten } from './art/cat'
-import { portrait, seriesArt } from './art/scenery'
-import { cards as library, packs, stats, type Card } from './game'
+import { seriesArt } from './art/expansions'
+import { DetailCard, Face, label, reveals } from './EditionCard'
+import { cards as library, packs, type Card } from './game'
 import type { PackSound } from './sound'
-
-const portraits = new WeakMap<Card, HTMLCanvasElement>()
-function Art({ card, series }: { card?: Card; series?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const target = ref.current!
-    let image: HTMLCanvasElement
-    if (series !== undefined) {
-      image = seriesArt(series)
-    } else if (card) {
-      image = portraits.get(card) ?? portrait(card)
-      portraits.set(card, image)
-    } else return
-    target.width = image.width
-    target.height = image.height
-    target.getContext('2d')!.drawImage(image, 0, 0)
-  }, [card, series])
-  return <canvas ref={ref} aria-hidden />
-}
-
-const reveals = { N: 'flip', R: 'flip', SR: 'foil', SSR: 'foil' } as const
-
-function Face({ card, compact = false }: { card: Card; compact?: boolean }) {
-  return (
-    <TraitFrame rarity={card.rank} foil={!compact && reveals[card.rank] === 'foil'}>
-      <div className={compact ? 'face compact' : 'face'}>
-        <div className="illustration">
-          <Art card={card} />
-          {!compact && <small>NO. {card.serial}</small>}
-        </div>
-        <div className="dossier">
-          <div className="identity">
-            <strong>{card.name}</strong>
-            {!compact && <span>{card.role}</span>}
-          </div>
-          {!compact && <p>{card.story}</p>}
-          <div className="data">
-            <span>✦ {card.pack.name}</span>
-            <span>
-              {compact ? '✦' : '综合值'} <b>{card.power}</b>
-            </span>
-          </div>
-          {!compact && <StatRadar labels={stats} values={card.attributes} />}
-        </div>
-      </div>
-    </TraitFrame>
-  )
-}
 
 type Likes = { likes: number[]; like: (id: number) => void }
 function Favorite({ card, likes, like }: Likes & { card: Card }) {
@@ -87,11 +38,23 @@ export function Deck({ cards, done, sound, reduced, ...likes }: Props) {
     <CardStack
       items={cards}
       getKey={(card) => card.id}
-      getLabel={(card) => card.rank + ' ' + card.name}
+      getLabel={label}
       getReveal={(card) => reveals[card.rank]}
-      renderFront={(card) => <Face card={card} />}
+      renderFront={(card, revealed) => (
+        <Face card={card} still={reduced || !revealed} perform={revealed && !reduced} />
+      )}
       renderBack={() => <CardBack />}
-      renderAccessory={(card) => <Favorite {...likes} card={card} />}
+      renderAccessory={(card, revealed) =>
+        revealed && (
+          <>
+            <div className="card-caption" aria-hidden>
+              <small>NO. {card.serial}</small>
+              <strong>{card.name}</strong>
+            </div>
+            <Favorite {...likes} card={card} />
+          </>
+        )
+      }
       finishLabel="下一包"
       finishAriaLabel="返回卡包"
       onComplete={done}
@@ -118,18 +81,6 @@ function Bookplate({ count }: { count: number }) {
   )
 }
 
-function SeriesCard({ set, count, total }: { set: number; count: number; total: number }) {
-  return (
-    <div className="series-card">
-      <Art series={set} />
-      <strong>{packs[set].name}</strong>
-      <span>
-        {count} / {total}
-      </span>
-    </div>
-  )
-}
-
 function PocketCard({
   card,
   owned,
@@ -151,13 +102,28 @@ function PocketCard({
   return (
     <button
       className="sp-control pocket-card"
-      aria-label={card.pack.name + ' ' + card.rank + ' ' + card.name + (liked ? ' 已收藏' : '')}
+      aria-label={label(card) + (liked ? ' 已收藏' : '')}
       onClick={(e) => open(e.currentTarget)}
     >
-      <Face card={card} compact />
+      <Face card={card} still />
       {liked && <Heart fill="currentColor" />}
     </button>
   )
+}
+
+// Each work starts a new page. Only its first nine-pocket sheet has a title card.
+export function albumPages(columns: 2 | 3) {
+  return packs.flatMap((_, set) => {
+    const group = library.filter((card) => card.set === set)
+    const pages = []
+    for (let start = 0; start < group.length;) {
+      const heading = columns === 3 && start === 0
+      const cards = group.slice(start, start + columns ** 2 - Number(heading))
+      pages.push({ set, heading, cards })
+      start += cards.length
+    }
+    return pages
+  })
 }
 
 type AlbumProps = Likes & {
@@ -196,7 +162,7 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
 
   useLayoutEffect(() => {
     if (!detail || reduced || !study.current || !origin.current) return
-    const card = study.current
+    const card = study.current.querySelector<HTMLElement>('.detail-art')!
     const from = origin.current.getBoundingClientRect()
     const to = card.getBoundingClientRect()
     const animation = card.animate(motion.binder.enlarge(from, to), {
@@ -225,29 +191,40 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
   }
   const capacity = columns ** 2
   const favorites = library.filter((c) => owned.includes(c.id) && likes.likes.includes(c.id))
+  const groups = albumPages(columns)
   const pages = onlyLiked
     ? Array.from({ length: Math.ceil(favorites.length / capacity) }, (_, i) =>
         favorites.slice(i * capacity, (i + 1) * capacity).map(pocket),
       )
-    : packs.flatMap((_, i) => {
-        const group = library.filter((c) => c.set === i)
-        const count = group.filter((c) => owned.includes(c.id)).length
-        if (columns === 3)
-          return [
-            [
-              <SeriesCard key="series" set={i} count={count} total={group.length} />,
-              ...group.map(pocket),
-            ],
-          ]
-        return [group.slice(0, 4).map(pocket), group.slice(4).map(pocket)]
+    : groups.map(({ set, heading, cards }) => {
+        const slots = cards.map(pocket)
+        if (heading) {
+          const group = packs[set].entries
+          const count = group.filter((card) => owned.includes(card.id)).length
+          slots.unshift(
+            <SeriesCover
+              key="series"
+              art={seriesArt(packs[set].id)}
+              name={packs[set].name}
+              count={count}
+              total={group.length}
+            />,
+          )
+        }
+        return slots
       })
   function changeColumns(size: 2 | 3) {
     if (columns === size) return
-    const scale = columns === 3 ? 2 : 0.5
-    const remap = (position: Position, factor: number) =>
-      typeof position !== 'number' || position === -1 ? position : Math.floor(position * factor)
-    go(remap(page, onlyLiked ? capacity / size ** 2 : scale))
-    remember(remap(savedPage, scale))
+    const next = albumPages(size)
+    const remap = (position: Position) => {
+      if (typeof position !== 'number' || position < 0) return position
+      const anchor = groups[position].cards[0]
+      return next.findIndex((group) => group.cards.includes(anchor))
+    }
+    go(onlyLiked && typeof page === 'number' && page >= 0
+      ? Math.floor(page * capacity / size ** 2)
+      : remap(page))
+    remember(remap(savedPage))
     resize(size)
   }
   return (
@@ -330,12 +307,10 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
             if (e.target === e.currentTarget) returnToAlbum()
           }}
         >
-          <div className="study" ref={study} style={{ aspectRatio: cardGeometry.ratio }}>
-            <RoundButton className="close" aria-label="返回卡册" onClick={returnToAlbum}>
-              <X />
-            </RoundButton>
-            <Face card={detail} />
-            <Favorite card={detail} {...likes} />
+          <div className="study" ref={study}>
+            <DetailCard card={detail} reduced={reduced} close={returnToAlbum}>
+              <Favorite card={detail} {...likes} />
+            </DetailCard>
           </div>
         </div>
       )}

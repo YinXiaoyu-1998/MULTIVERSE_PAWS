@@ -285,6 +285,25 @@
     0 4px 12px #584bd361;
   background: white;
 }
+.sp-night .sp-hint {
+  color: var(--sp-ink);
+  text-shadow: 0 2px 4px #000;
+}
+.sp-night .sp-hint svg {
+  color: #ffd885;
+}
+.sp-night .sp-ground {
+  background: radial-gradient(ellipse, #847bed66, transparent 68%);
+}
+.sp-night .sp-picker {
+  background: var(--sp-panel);
+  border-color: var(--sp-border);
+  box-shadow: var(--sp-edge);
+}
+.sp-night .sp-picker button[aria-pressed='true']:before {
+  background: #181622;
+  box-shadow: 0 0 0 3px #ffdb86, 0 2px 14px #f9b9415c;
+}
 .sp-picker canvas {
   width: 100%;
   filter: drop-shadow(0 3px 2px #1f185e40);

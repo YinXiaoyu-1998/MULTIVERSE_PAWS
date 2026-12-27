@@ -1,20 +1,16 @@
-import { packs } from '../game'
-import { kitten } from './cat'
+import { packs } from '../editions'
+import { seriesArt } from './expansions'
 import { pixels, gradient, random, surface, type Context } from './pixel'
-import { galaxy, planet } from './scenery'
 
-import { packGeometry, wordmark } from '../ui'
+import { cardGeometry, packGeometry, wordmark } from '../ui'
 const { width: W, height: H, seam } = packGeometry
 const crimp = 34
 // Keep the printed composition inside the two seal bands. The wrapper height
-// comes from the shared card ratio, so the cat stays square while the title
-// and footer sit above the bottom seal.
+// comes from the shared card ratio, including space for the title and footer.
 const innerTop = seam
 const innerBottom = H - seam
 const innerHeight = innerBottom - innerTop
 const wordmarkY = innerTop + Math.round(innerHeight * 0.11)
-const catSize = Math.min(200, Math.round(innerHeight * 0.61))
-const catY = innerTop + Math.round(innerHeight * 0.19)
 const titleY = innerBottom - 29
 const starY = titleY - 14
 const ruleY = innerBottom - 13
@@ -41,32 +37,15 @@ function brand(ctx: Context, y: number) {
   ctx.restore()
 }
 
-function printedScene(set: number) {
-  const ctx = galaxy(set, 306 + set, 128, 160)
-  const { star, box, oval } = pixels(ctx)
-  const tones = packs[set].tones
-  planet(ctx, 22, 53, 10, [tones[0], '#e87b92', '#ffb575', '#ffe092'])
-  oval(tones[0], 105, 108, 10)
-  oval(tones[2], 105, 107, 9)
-  oval(tones[4], 103, 105, 6)
-  box('#fff', 99, 103, 4)
-  for (const [x, y, r] of [
-    [106, 42, 4],
-    [15, 96, 4],
-    [96, 62, 2],
-    [42, 45, 2],
-    [104, 88, 3],
-    [26, 78, 2],
-    [117, 74, 2],
-    [32, 110, 2],
-  ]) {
-    star(tones[0], x, y, r + 1)
-    star('#ffdb45', x, y, r)
-    star('#fffad5', x, y, r - 1)
-  }
-  const horizon = gradient(ctx, 111, 145, '#11095800', tones[0])
-  box(horizon, 0, 111, 128, 49)
-  return ctx.canvas
+function printCover(ctx: Context, set: number) {
+  const image = seriesArt(packs[set].id)
+  const height = W / cardGeometry.ratio
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, crimp, W, H - crimp * 2)
+  ctx.clip()
+  ctx.drawImage(image, 0, (H - height) / 2, W, height)
+  ctx.restore()
 }
 
 function foil(ctx: Context, set: number) {
@@ -175,23 +154,27 @@ export function wrapper(set: number) {
   ctx.lineTo(0, H - 3.2)
   ctx.closePath()
   ctx.clip()
-  ctx.drawImage(printedScene(set), 0, crimp, W, H - crimp * 2)
-  ctx.drawImage(kitten(set), (W - catSize) / 2, catY, catSize, catSize)
-  brand(ctx, wordmarkY)
+  printCover(ctx, set)
+  ctx.save()
+  ctx.translate(W / 2, wordmarkY)
+  ctx.scale(0.58, 0.58)
+  ctx.translate(-W / 2, 0)
+  brand(ctx, 0)
+  ctx.restore()
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
   ctx.font = '1000 29px "PingFang SC","Microsoft YaHei",sans-serif'
-  ctx.letterSpacing = '4px'
+  ctx.letterSpacing = '2px'
   ctx.strokeStyle = '#170b54'
   ctx.lineWidth = 6
-  ctx.strokeText(packs[set].name, 162, titleY + 2)
+  ctx.strokeText(packs[set].name, W / 2, titleY + 2, W - 92)
   ctx.fillStyle = '#fffbea'
   ctx.lineWidth = 1
   ctx.strokeStyle = '#fffbea'
-  ctx.strokeText(packs[set].name, 162, titleY)
-  ctx.fillText(packs[set].name, 162, titleY)
+  ctx.strokeText(packs[set].name, W / 2, titleY, W - 92)
+  ctx.fillText(packs[set].name, W / 2, titleY, W - 92)
   const { star, box } = pixels(ctx)
-  for (const x of [58, 262]) star('#ffdc59', x, starY, 8)
+  for (const x of [30, W - 30]) star('#ffdc59', x, starY, 8)
   box('#ffec95', 68, ruleY, 41, 1)
   box('#ffec95', 211, ruleY, 41, 1)
   ctx.letterSpacing = '2px'
@@ -222,7 +205,7 @@ export function wrapperBack(set: number) {
   ctx.fillRect(40, panelTop, 240, 132)
   ctx.fillStyle = dark
   ctx.font = 'bold 15px monospace'
-  ctx.fillText(packs[set].english, 54, panelTop + 29)
+  ctx.fillText(packs[set].english, 54, panelTop + 29, 212)
   const rand = random(set)
   for (let i = 54; i < 262; i += 4) ctx.fillRect(i, panelTop + 50, rand() > 0.6 ? 3 : 1, 60)
   foil(ctx, set)
