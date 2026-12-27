@@ -110,3 +110,40 @@ export function sheetPose(progress: number, grip: number) {
     glint: (1 - Math.abs(Math.cos((angle * Math.PI) / 180))) * 145 - 24 + '%',
   }
 }
+
+export type InspectionPose = { yaw: number; pitch: number }
+
+// Use the untransformed hit area. A three-quarter-width drag turns the card
+// over, so a thumb starting at the centre can cross the edge on either side.
+export function inspectDrag(from: InspectionPose, x: number, y: number, width: number, height: number) {
+  return {
+    yaw: from.yaw + 240 * x / width,
+    pitch: Math.max(-40, Math.min(40, from.pitch - 90 * y / height)),
+  }
+}
+
+export function inspectSettle(from: InspectionPose, target: number, elapsed: number) {
+  const travel = Math.max(Math.abs(target - from.yaw), Math.abs(from.pitch))
+  const duration = Math.min(390, 145 + travel * 1.35)
+  const t = Math.min(1, Math.max(0, elapsed / duration))
+  const remaining = (1 - t) ** 3 * (1 + 3 * t)
+  return {
+    yaw: target + (from.yaw - target) * remaining,
+    pitch: from.pitch * remaining,
+    done: t === 1,
+  }
+}
+
+// Recede as the corners project towards the viewer. The stage stays fixed,
+// including the hit area, caption and favorite button.
+export function inspectionView({ yaw, pitch }: InspectionPose) {
+  const edge = Math.abs(Math.sin(yaw * Math.PI / 180))
+  const tilt = Math.abs(Math.sin(pitch * Math.PI / 180))
+  const scale = 1 - edge * (0.09 + 0.22 * tilt)
+  const turn = Math.sin(yaw * Math.PI / 90)
+  return {
+    transform: `perspective(360cqw) scale3d(${scale}, ${scale}, ${scale}) rotateX(${pitch}deg) rotateY(${yaw}deg)`,
+    position: (50 + 52 * turn + pitch * 0.7) + '%',
+    opacity: String(Math.min(0.33, Math.abs(turn) * 0.27 + Math.abs(pitch) * 0.006)),
+  }
+}

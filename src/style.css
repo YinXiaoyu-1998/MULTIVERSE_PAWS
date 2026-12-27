@@ -16,7 +16,7 @@ p {
   margin: 0;
 }
 body {
-  background: #bfdbff;
+  background: #040407;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -39,55 +39,6 @@ main {
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
 }
-.sky,
-.sky canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-  image-rendering: pixelated;
-}
-.sky i {
-  position: absolute;
-  background: white;
-  aspect-ratio: 0.83;
-  clip-path: polygon(
-    44% 0,
-    56% 0,
-    56% 21%,
-    66% 21%,
-    66% 34%,
-    78% 34%,
-    78% 43%,
-    100% 43%,
-    100% 57%,
-    78% 57%,
-    78% 66%,
-    66% 66%,
-    66% 79%,
-    56% 79%,
-    56% 100%,
-    44% 100%,
-    44% 79%,
-    34% 79%,
-    34% 66%,
-    22% 66%,
-    22% 57%,
-    0 57%,
-    0 43%,
-    22% 43%,
-    22% 34%,
-    34% 34%,
-    34% 21%,
-    44% 21%
-  );
-  animation: sp-twinkle 3s ease-in-out infinite;
-}
-.sky i.gold {
-  background: #ffca4e;
-}
 header,
 .tools,
 .brand {
@@ -109,7 +60,7 @@ header {
 }
 .brand {
   gap: 11px;
-  filter: drop-shadow(0 2px #fff9);
+  filter: drop-shadow(0 2px 8px #af9af329);
 }
 .brand .sp-paw-mark { width: 56px; }
 .brand .sp-wordmark { width: 130px; }
@@ -127,7 +78,7 @@ h1 {
   padding: 0 17px;
 }
 .book span {
-  color: #686497;
+  color: var(--sp-muted);
   font-size: 14px;
   letter-spacing: 0.7px;
   font-weight: 700;
@@ -170,9 +121,6 @@ h1 {
   .book span {
     font-size: 12px;
     letter-spacing: 0;
-  }
-  .sky i {
-    max-width: 16px;
   }
 }
 @media (max-width: 359px) {

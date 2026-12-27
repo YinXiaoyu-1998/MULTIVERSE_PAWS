@@ -1,20 +1,13 @@
-import {
-  Component,
-  StrictMode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookHeart, Volume2, VolumeX } from 'lucide-react'
 import { sky } from './art/scenery'
 import { PackSound } from './sound'
 import { Pack } from './Pack'
 import { Album, Deck } from './Deck'
-import { cards, draw, type Card } from './game'
-import { RoundButton, ActionButton, useReducedMotion, PawMark, Wordmark, gameName } from './ui'
+import { cards, draw, hasGoldBurst, type Card } from './game'
+import { readCollection, writeCollection } from './collection'
+import { NightSky, RoundButton, ActionButton, useReducedMotion, PawMark, Wordmark, gameName } from './ui'
 import './ui/styles.css'
 import './style.css'
 import './deck.css'
@@ -35,47 +28,6 @@ class GameBoundary extends Component<{ children: ReactNode }> {
   }
 }
 
-function Background() {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const target = canvas.current!
-    function resize() {
-      const background = sky(window.innerWidth, window.innerHeight)
-      target.width = background.width
-      target.height = background.height
-      target.getContext('2d')!.drawImage(background, 0, 0)
-    }
-    resize()
-    window.addEventListener('resize', resize)
-    return () => window.removeEventListener('resize', resize)
-  }, [])
-  return (
-    <div className="sky" aria-hidden>
-      <canvas ref={canvas} />
-      {[
-        [10, 42, 19],
-        [26, 24, 28],
-        [38, 15, 14],
-        [17, 66, 15],
-        [70, 32, 15],
-        [82, 19, 25],
-        [88, 59, 23],
-        [31, 69, 22],
-        [69, 67, 30],
-        [62, 14, 18],
-        [73, 43, 22],
-        [28, 48, 16],
-      ].map(([x, y, r], i) => (
-        <i
-          key={x}
-          className={i % 3 === 1 ? 'gold' : ''}
-          style={{ left: x + '%', top: y + '%', width: r, animationDelay: -i * 0.53 + 's' }}
-        />
-      ))}
-    </div>
-  )
-}
-
 function Logo() {
   return (
     <h1 className="brand" aria-label={gameName}>
@@ -85,35 +37,18 @@ function Logo() {
   )
 }
 
-type Save = { owned: number[]; likes: number[]; muted: boolean }
-const saveKey = 'star-paws:collection:v1'
-function read(): Save {
-  const empty = { owned: [], likes: [], muted: false }
-  try {
-    const val = JSON.parse(localStorage.getItem(saveKey) ?? 'null')
-    if (!Array.isArray(val?.owned) || !Array.isArray(val?.likes)) return empty
-    return { ...empty, ...val }
-  } catch {
-    return empty
-  }
-}
-
 function App() {
   const [set, choose] = useState(0)
   const [pack, setPack] = useState<Card[] | null>(null)
   const pending = useRef<Card[] | null>(null)
   const [burst, setBurst] = useState<'normal' | 'gold' | null>(null)
   const [album, showAlbum] = useState(false)
-  const [save, update] = useState<Save>(read)
+  const [save, update] = useState(readCollection)
   const [sound] = useState(() => new PackSound())
   const reduced = useReducedMotion()
   useEffect(() => {
     sound.setEnabled(!save.muted)
-    try {
-      localStorage.setItem(saveKey, JSON.stringify(save))
-    } catch {
-      /* Session only. */
-    }
+    writeCollection(save)
   }, [save, sound])
   useEffect(() => {
     // Avoid closing the context on the StrictMode setup probe.
@@ -133,7 +68,7 @@ function App() {
     // Only a committed tear rolls the pack. The animation and reveal use this same draw.
     const result = draw(set)
     pending.current = result
-    setBurst(result.some((card) => card.rank === 'SSR') ? 'gold' : 'normal')
+    setBurst(hasGoldBurst(result) ? 'gold' : 'normal')
   }
   function open() {
     const result = pending.current
@@ -153,7 +88,7 @@ function App() {
   }
   return (
     <main className={pack ? 'browsing' : ''}>
-      <Background />
+      <NightSky draw={sky} />
       <header>
         <Logo />
         <div className="tools">

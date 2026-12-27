@@ -52,7 +52,7 @@
 .sp-pill {
   box-shadow: var(--sp-edge);
   background: var(--sp-panel);
-  border: 2px solid white;
+  border: 2px solid var(--sp-border);
   height: var(--sp-tap-size);
   justify-content: center;
   border-radius: 30px;
@@ -66,6 +66,10 @@
   width: var(--sp-tap-size);
 }
 @media (hover: hover) {
+  .sp-night :is(.sp-round, .sp-pill, .sp-action):enabled:hover {
+    border-color: #ffffff64;
+    box-shadow: 0 3px 12px #0008;
+  }
   :is(.sp-round, .sp-pill, .sp-action):enabled:hover {
     translate: 0 -2px;
     box-shadow:

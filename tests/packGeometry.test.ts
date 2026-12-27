@@ -7,6 +7,7 @@ import { cleanup, render } from '@testing-library/react'
 import { cardGeometry, packGeometry, PackOpener, paintPack } from '../src/ui'
 import { wrapper, wrapperBack } from '../src/art/print'
 import { packs } from '../src/game'
+import { seriesArt } from '../src/art/expansions'
 
 const { window } = new JSDOM('<!doctype html><html><body></body></html>')
 type Draw = { canvas: HTMLCanvasElement; method: string; args: unknown[] }
@@ -26,6 +27,7 @@ window.HTMLCanvasElement.prototype.getContext = function () {
   return new Proxy(
     {
       canvas,
+      measureText: (text: string) => ({ width: text.length * 10 }),
       createLinearGradient: () => ({ addColorStop() {} }),
       createRadialGradient: () => ({ addColorStop() {} }),
     },
@@ -100,29 +102,29 @@ test('CSS and rendered canvases derive their size and seal positions from packGe
   }
 })
 
-test('wrapper keeps the kitten square and the front text clear of the bottom seal', () => {
-  const { height: H, seam } = packGeometry
-  draws.length = 0
-  wrapper(0)
-  const front = draws.filter((d) => d.canvas.width === packGeometry.width * 2)
-  const kitten = front.find((d) => {
-    if (d.method !== 'drawImage') return false
-    const image = d.args[0] as HTMLCanvasElement
-    return image.width === 96 && image.height === 96
-  })
-  assert.ok(kitten, 'kitten is drawn on the wrapper')
-  const [, x, y, w, h] = kitten.args as number[]
-  assert.equal(w, h)
-  assert.equal(x, (packGeometry.width - w) / 2)
-  assert.ok(y >= seam && y + h <= H - seam)
-  const title = front.find((d) => d.method === 'fillText' && d.args[0] === packs[0].name)
-  assert.ok(title)
-  const titleY = title.args[2] as number
-  assert.ok(titleY > y + h && titleY < H - seam)
-  const footer = front.find((d) => d.method === 'fillText' && d.args[0] === '5 张卡牌')
-  assert.ok(footer)
-  const footY = footer.args[2] as number
-  assert.ok(footY > titleY && footY < H - seam)
+test('all wrappers share their series art with the album with title and footer clear of the seal', () => {
+  const { width: W, height: H, seam } = packGeometry
+  for (const [i, pack] of packs.entries()) {
+    draws.length = 0
+    wrapper(i)
+    const front = draws.filter((d) => d.canvas.width === W * 2)
+    const cover = front.find((d) => d.method === 'drawImage')
+    assert.ok(cover)
+    const [image, x, y, w, h] = cover.args as [HTMLCanvasElement, number, number, number, number]
+    assert.equal(image, seriesArt(pack.id))
+    assert.equal(image.width / image.height, cardGeometry.ratio)
+    assert.equal(w / h, cardGeometry.ratio)
+    assert.equal(x, (W - w) / 2)
+    assert.ok(y <= seam && y + h >= H - seam)
+    const title = front.find((d) => d.method === 'fillText' && d.args[0] === pack.name)
+    assert.ok(title)
+    const titleY = title.args[2] as number
+    assert.ok(titleY > H / 2 && titleY < H - seam)
+    const footer = front.find((d) => d.method === 'fillText' && d.args[0] === '5 张卡牌')
+    assert.ok(footer)
+    const footY = footer.args[2] as number
+    assert.ok(footY > titleY && footY < H - seam)
+  }
   draws.length = 0
   wrapperBack(0)
   const back = draws.filter((d) => d.canvas.width === packGeometry.width)

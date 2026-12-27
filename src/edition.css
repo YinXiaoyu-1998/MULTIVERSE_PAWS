@@ -1,0 +1,95 @@
+.detail-art .close {
+  position: absolute;
+  z-index: 1;
+  left: -9%;
+  bottom: 21%;
+  width: clamp(38px, 13cqw, 48px);
+  height: clamp(38px, 13cqw, 48px);
+}
+.study {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3dvh, 30px);
+}
+.detail-art {
+  position: relative;
+  width: min(79vw, 52dvh, 488px);
+  container-type: inline-size;
+}
+.detail-notes {
+  display: grid;
+  justify-items: center;
+  width: min(88vw, 396px);
+  gap: clamp(6px, 1.2dvh, 14px);
+  text-align: center;
+}
+.detail-notes small {
+  font-size: clamp(11px, 1.7dvh, 14px);
+  color: #c4c9f4;
+}
+.detail-notes h3 {
+  margin: 0;
+  font-size: clamp(19px, min(6vw, 3.4dvh), 27px);
+  letter-spacing: 0.03em;
+}
+.card-traits,
+.card-traits span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.card-traits {
+  gap: 18px;
+}
+.card-traits .sp-gem {
+  width: 20px;
+}
+.detail-notes p {
+  font-size: clamp(13px, 1.9dvh, 16px);
+  text-wrap: balance;
+  line-height: 1.55;
+  color: #e6e6ff;
+}
+.inspect-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #c4c9f4;
+}
+.inspect-hint svg {
+  width: 17px;
+  height: 17px;
+}
+.signature {
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 14px;
+  padding: 0 22px;
+  font-weight: 750;
+}
+.signature > svg {
+  width: 17px;
+  height: 17px;
+}
+@media (orientation: landscape) and (min-width: 560px) {
+  .study {
+    flex-direction: row;
+    gap: min(9vw, 120px);
+  }
+  .detail-art {
+    width: min(43vw, 72dvh, 496px);
+  }
+  .detail-notes {
+    width: min(37vw, 360px);
+    justify-items: start;
+    text-align: left;
+    gap: clamp(8px, 2.2dvh, 20px);
+  }
+  .detail-notes h3 {
+    font-size: clamp(16px, 2.95vw, 28px);
+  }
+}

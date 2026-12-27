@@ -1,0 +1,58 @@
+.sp-sky,
+.sp-sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.sp-sky i {
+  position: absolute;
+  background: #ced2ff;
+  opacity: 0.68;
+  aspect-ratio: 0.83;
+  clip-path: polygon(
+    44% 0,
+    56% 0,
+    56% 21%,
+    66% 21%,
+    66% 34%,
+    78% 34%,
+    78% 43%,
+    100% 43%,
+    100% 57%,
+    78% 57%,
+    78% 66%,
+    66% 66%,
+    66% 79%,
+    56% 79%,
+    56% 100%,
+    44% 100%,
+    44% 79%,
+    34% 79%,
+    34% 66%,
+    22% 66%,
+    22% 57%,
+    0 57%,
+    0 43%,
+    22% 43%,
+    22% 34%,
+    34% 34%,
+    34% 21%,
+    44% 21%
+  );
+  animation: sp-twinkle 3s ease-in-out infinite;
+}
+.sp-sky i.sp-gold {
+  background: #ffda7b;
+}
+.sp-sky[data-reduced='true'] i {
+  animation: none;
+}
+@media (max-width: 640px) {
+  .sp-sky i {
+    max-width: 16px;
+  }
+}

@@ -25,9 +25,12 @@
   letter-spacing: 2px;
   background: #ffffffb3;
   padding: 6px 18px;
-  border: 2px solid white;
+  border: 2px solid var(--sp-border);
   border-radius: 30px;
   font-weight: 750;
+}
+.sp-night .sp-counter {
+  background: var(--sp-panel);
 }
 .sp-stack {
   position: relative;
@@ -330,4 +333,69 @@
   width: 100%;
   height: 100%;
   stroke-linejoin: round;
+}
+
+/* The hit area stays flat so the pointer can still grab an edge-on card. */
+.sp-inspector {
+  position: relative;
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+  border-radius: 5%;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.sp-inspector:active {
+  cursor: grabbing;
+}
+.sp-inspector-solid,
+.sp-inspector-face {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sp-inspector-solid {
+  --sp-stock: 0.83cqw;
+  transform-style: preserve-3d;
+}
+.sp-inspector-face {
+  backface-visibility: hidden;
+  transform: translateZ(calc(var(--sp-stock) / 2));
+}
+.sp-inspector-back {
+  transform: rotateY(180deg) translateZ(calc(var(--sp-stock) / 2));
+}
+.sp-inspector-face::after {
+  content: '';
+  position: absolute;
+  inset: 0.8%;
+  border-radius: 5%;
+  background: linear-gradient(115deg, transparent 38%, #aff3ff88 45%, white 50%, #ffdfbe77 55%, transparent 62%)
+    var(--sp-glint-x) center / 320% 100%;
+  opacity: var(--sp-glint-opacity, 0);
+}
+.sp-inspector-solid > i {
+  position: absolute;
+  background: linear-gradient(#ffeda3, #8e7566 26%, #f7d89d 68%, #8a7671);
+}
+.sp-inspector-solid > i:nth-of-type(-n+2) {
+  top: 4%;
+  height: 92%;
+  width: var(--sp-stock);
+  left: 0;
+  transform: translateX(-50%) rotateY(90deg);
+}
+.sp-inspector-solid > i:nth-of-type(2) {
+  left: 100%;
+}
+.sp-inspector-solid > i:nth-of-type(n+3) {
+  top: 0;
+  left: 4%;
+  width: 92%;
+  height: var(--sp-stock);
+  transform: translateY(-50%) rotateX(90deg);
+}
+.sp-inspector-solid > i:nth-of-type(4) {
+  top: 100%;
 }

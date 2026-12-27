@@ -2,6 +2,7 @@
   --sp-font: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --sp-ink: #282453;
   --sp-panel: #fafcffec;
+  --sp-border: #fff;
   --sp-focus: #625adf;
   --sp-liked: #ef507b;
   --sp-edge: 0 3px 0 #b2b9e0, 0 6px 15px #505b9e20;
@@ -18,6 +19,17 @@
   --sp-violet-rim: #db92ff;
   --sp-gold: #b1530b;
   --sp-gold-rim: #ffca42;
+}
+
+.sp-night {
+  --sp-ink: #f2f2ff;
+  --sp-muted: #b8bad6;
+  --sp-panel: #191924ee;
+  --sp-border: #ffffff30;
+  --sp-focus: #ffcf70;
+  --sp-edge: inset 0 1px 0 #ffffff0f, 0 3px 0 #07070b, 0 6px 14px #0006;
+  --sp-card-shadow: 1px 6px 12px #0008;
+  --sp-flash-fill: radial-gradient(circle, #e1dbff 2%, #484569 42%, #0a0b13 85%);
 }
 
 .sp-back {
