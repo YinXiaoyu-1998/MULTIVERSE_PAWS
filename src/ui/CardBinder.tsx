@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type PointerEvent, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { cardGeometry } from './geometry'
+import { cardGeometry, binderPageRatio as pageRatio } from './geometry'
 import { PawMark, Wordmark } from './CardBack'
 import { RoundButton } from './Controls'
 import { pageFalls, shouldTurnPage } from './gestures'
@@ -18,13 +18,13 @@ export type CardBinderProps = MotionOptions & {
   pages: readonly (readonly ReactNode[])[]
   columns: 2 | 3
   cover: ReactNode
+  /** Turn the front board, including when closing over a later spread. Clear after onPageChange. */
+  coverAction?: 'open' | 'close'
   /** -1: closed front, 0…n-1: card pages, n: rear lining, n+1: closed back. */
   page: number
   onPageChange: (page: number) => void
 }
 
-// The binding edge adds four percent to the width of each leaf.
-const pageRatio = cardGeometry.ratio * 1.04
 type Direction = 1 | -1
 type Drag = {
   id: number
@@ -65,6 +65,7 @@ function Book({
   pages,
   columns,
   cover,
+  coverAction,
   page,
   onPageChange,
   single,
@@ -95,7 +96,7 @@ function Book({
   const first = single ? current : Math.max(0, right - 1)
   const next = closedFront ? 0 : single ? current + 1 : Math.min(count + 1, right + 1)
   const previous = single ? current - 1 : Math.max(-1, Math.min(count, right - 2))
-  const targetOf = (direction: Direction) => (direction === 1 ? next : previous)
+  const targetOf = (direction: Direction) => (direction === 1 ? next : coverAction === 'close' ? -1 : previous)
   const isPan = (direction: Direction) => spread(targetOf(direction)) === right
   const destination = turn ? targetOf(turn) : current
   const front = Math.min(right, spread(destination))
@@ -111,12 +112,14 @@ function Book({
 
   useLayoutEffect(() => {
     setTurn(null)
+    if (coverAction === 'open' && closedFront) finish(1, 0, true)
+    if (coverAction === 'close' && !closedFront) finish(-1, 0, true)
     return () => {
       if (frame.current) cancelAnimationFrame(frame.current)
       frame.current = 0
       drag.current = null
     }
-  }, [single, reduced, columns, page, count])
+  }, [single, reduced, columns, page, count, coverAction])
 
   function paint(progress: number, grip: number, direction: Direction) {
     const element = book.current!
@@ -293,15 +296,7 @@ function Book({
         inert={turn !== null}
       >
         {outside ? (
-          <button
-            type="button"
-            className="sp-control sp-leather"
-            data-side={frontBoard ? 'front' : 'back'}
-            aria-label={frontBoard ? '翻开封面' : '翻开封底'}
-            onClick={() => step(frontBoard ? 1 : -1)}
-          >
-            {frontBoard && <CoverStamp />}
-          </button>
+          <BinderCover back={!frontBoard} onClick={() => step(frontBoard ? 1 : -1)} />
         ) : insideBack ? (
           <button
             type="button"
@@ -394,6 +389,15 @@ function Book({
         </RoundButton>
       </div>
     </>
+  )
+}
+
+export function BinderCover({ back, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { back?: boolean }) {
+  return (
+    <button type="button" className="sp-control sp-leather" data-side={back ? 'back' : 'front'}
+      aria-label={back ? '翻开封底' : '翻开封面'} {...props}>
+      {!back && <CoverStamp />}
+    </button>
   )
 }
 

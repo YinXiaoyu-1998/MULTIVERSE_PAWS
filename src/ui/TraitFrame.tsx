@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from 'react'
 import { cardGeometry } from './geometry'
+import { gemLayers, gemJoin, gemViewBox, type Trait } from './traitGem'
 
 const { width: w, height: h, ratio } = cardGeometry
 
 export type FrameRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR'
-export type Trait = '圣杯' | '权杖' | '长剑' | '星币'
+export type { Trait } from './traitGem'
 export type FrameTraits = readonly [] | readonly [Trait] | readonly [Trait, Trait]
 
 export interface TraitFrameProps {
@@ -14,49 +15,21 @@ export interface TraitFrameProps {
   children?: ReactNode
 }
 
-// Draw the four silhouettes on the same 24-unit grid, independent of the system font.
-const cuts = {
-  圣杯: {
-    shape: 'M12 22 2 12V10H1V6H2V4H4V3H9V4H11V6H13V4H15V3H20V4H22V6H23V10H22V12Z',
-    crown: 'M5 8 8 6 12 10 16 6 19 8V11L12 18 5 11Z',
-    glint: 'M3 9V6H5V5H8V7H6V9ZM15 6V5H19V6Z',
-  },
-  权杖: {
-    shape:
-      'M9 2H15V3H17V5H18V8H17V10H20V11H22V13H23V17H22V19H20V20H16V19H14L17 23H7L10 19H8V20H4V19H2V17H1V13H2V11H4V10H7V8H6V5H7V3H9Z',
-    crown: 'M9 5H15V9L12 12 9 9ZM4 14 7 12 11 15 7 18 4 17ZM13 15 17 12 20 14V17L17 18Z',
-    glint: 'M8 7V5H10V4H13V5H10V7ZM3 15V13H5V12H7V14H5V15ZM16 12H19V13H16Z',
-  },
-  长剑: {
-    shape: 'M12 1 22 11V13H23V16H22V18H20V19H16V18H14L17 23H7L10 18H8V19H4V18H2V16H1V13H2V11Z',
-    crown: 'M12 5 19 12V16H16L12 13 8 16H5V12Z',
-    glint: 'M3 14V12L11 4 9 9 6 12V14ZM15 7 21 13V15Z',
-  },
-  星币: {
-    shape: 'M12 0 22 12 12 24 2 12Z',
-    crown: 'M12 5 18 12 12 19 6 12Z',
-    glint: 'M4 12 12 2 10 8 6 12ZM14 6 20 12 17 11Z',
-  },
-}
-
 export function TraitGem({ trait }: { trait: Trait }) {
   return (
-    <svg viewBox="-2 -2 28 28" className="sp-gem" aria-hidden="true">
-      <Cut trait={trait} metal="#fff2b5" />
+    <svg viewBox={gemViewBox} className="sp-gem" aria-hidden="true">
+      <Cut trait={trait} />
     </svg>
   )
 }
 
-function Cut({ trait, metal }: { trait: Trait; metal: string }) {
-  const { shape, crown, glint } = cuts[trait]
+function Cut({ trait, metal }: { trait: Trait; metal?: string }) {
+  const layers = gemLayers(trait, token => 'var(' + token + ')', metal)
   return (
-    <g data-trait={trait} strokeLinejoin="round">
-      <path d={shape} fill="none" stroke="#1b101f" strokeWidth="4.5" />
-      <path d={shape} fill="var(--sp-gem-deep)" stroke={metal} strokeWidth="2.6" />
-      <path d={shape} fill="var(--sp-gem)" transform="translate(0 -0.6)" />
-      <path d={crown} fill="var(--sp-gem-light)" />
-      <path d={crown} fill="var(--sp-gem-deep)" opacity=".72" transform="translate(0 2)" />
-      <path d={glint} fill="#fff" />
+    <g data-trait={trait} strokeLinejoin={gemJoin}>
+      {layers.map(({ dy, ...path }, i) => (
+        <path key={i} {...path} transform={dy ? 'translate(0 ' + dy + ')' : undefined} />
+      ))}
     </g>
   )
 }

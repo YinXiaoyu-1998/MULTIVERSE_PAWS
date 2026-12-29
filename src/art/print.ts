@@ -1,6 +1,6 @@
 import { packs } from '../editions'
-import type { SpecialPack } from '../market'
-import { specialCover, specialInk } from './special'
+import type { SpecialPack } from '../packCatalog'
+import { printCoverGems, specialCover, specialInk } from './special'
 import { seriesArt } from './expansions'
 import { pixels, gradient, random, surface, type Context } from './pixel'
 
@@ -140,9 +140,34 @@ function foil(ctx: Context, tones: string[]) {
 type Print = number | SpecialPack
 const cached = new Map<string, HTMLCanvasElement>()
 function plate(set: Print) {
-  return typeof set === 'number'
-    ? { ...packs[set], key: 'series:' + packs[set].id, size: 5, seed: set }
-    : { ...set, key: 'special:' + set.id, tones: specialInk(set.motif), english: set.name, seed: set.id.length }
+  if (typeof set === 'number') return { ...packs[set], key: 'series:' + packs[set].id, size: 5, seed: set, cover: set }
+  const cover = packs.findIndex(series => series.id === set.series?.[0])
+  const tones = packs[cover]?.tones ?? specialInk(set.motif)
+  return {
+    ...set, key: 'special:' + set.id, english: set.name, seed: set.id.length, cover,
+    tones: set.category === 'premium' ? [tones[0], '#be6914', '#fff3a0'] : tones,
+  }
+}
+
+function premiumSeal(ctx: Context) {
+  const gold = gradient(ctx, 420, 470, '#bc7726', '#fff5b7', '#efa547')
+  ctx.strokeStyle = gold
+  ctx.lineWidth = 3
+  ctx.strokeRect(9, seam + 6, W - 18, H - 2 * seam - 12)
+  ctx.save()
+  ctx.translate(W / 2, 446)
+  ctx.rotate(-.06)
+  ctx.fillStyle = '#20172d'
+  ctx.fillRect(-107, -21, 214, 42)
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#ffdb82'
+  ctx.strokeRect(-104, -18, 208, 36)
+  ctx.fillStyle = '#ffdf91'
+  ctx.textAlign = 'center'
+  ctx.letterSpacing = '3px'
+  ctx.font = 'bold 20px system-ui,sans-serif'
+  ctx.fillText('SR · SSR · UR', 0, 7)
+  ctx.restore()
 }
 export function wrapper(set: Print) {
   const pack = plate(set)
@@ -163,8 +188,10 @@ export function wrapper(set: Print) {
   ctx.lineTo(0, H - 3.2)
   ctx.closePath()
   ctx.clip()
-  if (typeof set === 'number') printCover(ctx, set)
-  else specialCover(ctx, set.motif, W, H)
+  const special = typeof set !== 'number' && pack.cover < 0 ? set : undefined
+  if (special) specialCover(ctx, special.motif, W, H)
+  else printCover(ctx, pack.cover)
+  if (typeof set !== 'number' && set.category === 'premium') premiumSeal(ctx)
   ctx.save()
   ctx.translate(W / 2, wordmarkY)
   ctx.scale(0.78, 0.78)
@@ -192,6 +219,7 @@ export function wrapper(set: Print) {
   ctx.fillStyle = '#fff'
   ctx.fillText(pack.size + ' 张卡牌', W / 2, footY)
   foil(ctx, pack.tones)
+  if (special) printCoverGems(ctx, special, W, H)
   cached.set(pack.key, ctx.canvas)
   return ctx.canvas
 }

@@ -1,7 +1,8 @@
 export { NightSky, type NightSkyProps } from './NightSky'
 export { SeriesCover, type SeriesCoverProps } from './SeriesCover'
 export { CardInspector, type CardInspectorProps } from './CardInspector'
-export { CardBinder, type CardBinderProps } from './CardBinder'
+export { CardBinder, BinderCover, type CardBinderProps } from './CardBinder'
+export { PackBox, type PackBoxProps } from './PackBox'
 export { PackOpener, type PackOpenerProps, type PackPrint } from './PackOpener'
 export { CardStack, type CardStackProps } from './CardStack'
 export { stackPose } from './stackPose'
@@ -13,6 +14,7 @@ export { packGeometry, paintPack, type PrintSource } from './tear'
 export { shouldSwipe, shouldTear, SwipeTrail } from './gestures'
 export { motion, useReducedMotion, type MotionSound, type Offset, type Reveal } from './motion'
 export { fountains, ParticleFountain, paintFountain, type FountainStyle } from './fountain'
+export { paintTraitGem } from './traitGem'
 export {
   TraitFrame,
   TraitGem,
@@ -21,4 +23,4 @@ export {
   type FrameTraits,
   type TraitFrameProps,
 } from './TraitFrame'
-export { cardGeometry } from './geometry'
+export { cardGeometry, binderPageRatio } from './geometry'

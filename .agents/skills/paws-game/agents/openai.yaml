@@ -1,0 +1,4 @@
+interface:
+  display_name: "运行游戏"
+  short_description: "打开本地游戏继续当前进度，或用独立样本试玩指定等级和页面"
+  default_prompt: "使用 $paws-game 运行游戏，继续当前进度并提供电脑和手机入口。"

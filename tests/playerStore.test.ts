@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { playerKey, playerSession } from '../src/playerStore'
-import { reserve, settle } from '../src/progression'
+import { firstPack, reserve, settle } from '../src/progression'
 
 const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
 const v2 = 'star-paws:collection:v2'
@@ -79,4 +79,47 @@ test('corrupt pending cards and bogus stock cannot commit draws or produce a fre
   assert.deepEqual(restored.stock, { sword: 1 })
   assert.equal(restored.shelf.offers.includes('crown'), false)
   assert.equal(restored.stats.opened, 0)
+})
+
+test('a spent starter stays spent across primary saves, reload and recovery of a settled snapshot', () => {
+  const map = storage()
+  const fresh = playerSession()
+  assert.equal(fresh.initial.selected, firstPack)
+  assert.deepEqual(fresh.initial.stock, { orbit: 1 })
+  assert.equal(fresh.write(fresh.initial), 'saved')
+  const pending = reserve(fresh.initial, () => 0)
+  assert.equal(fresh.write(pending), 'saved')
+  const resumed = playerSession()
+  assert.deepEqual(resumed.initial.pending, pending.pending)
+  const player = settle(resumed.initial)!.player
+  assert.equal(resumed.write(player), 'saved')
+  assert.equal(resumed.write({ ...player, muted: true }), 'saved')
+  for (const damaged of [false, true]) {
+    if (damaged) map.set(playerKey, '{broken')
+    const recovered = playerSession()
+    assert.equal(recovered.status, damaged ? 'recovered' : 'saved')
+    assert.deepEqual(recovered.initial.stock, {})
+    assert.equal(recovered.initial.selected, '')
+    assert.equal(recovered.initial.stats.opened, 1)
+    assert.equal(settle(recovered.initial), null)
+    assert.equal(recovered.write(recovered.initial), 'saved')
+    assert.deepEqual(playerSession().initial.stock, {})
+  }
+})
+
+test('v3 migration of an empty low-level account grants one orbit without reissuing trophies', () => {
+  const map = storage()
+  const old = {
+    version: 3, owned: [1, 2], likes: [2], muted: true, xp: 1, boxes: 0, stock: {},
+    selected: 'series:marvel', stats: {}, earned: { likes: 1 }, paidGoals: { likes: [1] },
+  }
+  map.set(playerKey, JSON.stringify(old))
+  const upgraded = playerSession()
+  assert.deepEqual(upgraded.initial.stock, { orbit: 1 })
+  assert.equal(upgraded.initial.selected, firstPack)
+  assert.deepEqual(upgraded.initial.earned, old.earned)
+  assert.deepEqual(upgraded.initial.paidGoals, old.paidGoals)
+  assert.equal(upgraded.initial.xp, 1)
+  assert.equal(upgraded.write(upgraded.initial), 'saved')
+  assert.deepEqual(playerSession().initial, upgraded.initial)
 })

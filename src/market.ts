@@ -1,75 +1,15 @@
-import { cards, ranks, type Card, type Rank } from './editions'
-import type { Trait } from './ui'
+import { cards, drawFixed, fixedFirstOdds, ranks, supportsFixedDraw, type Card, type Rank } from './game'
+import { shelvesFor, specials, specialById, type SpecialPack } from './packCatalog'
 import { random as seededRandom } from './ui/random'
 
-type SuitMotif = 'sword' | 'cup' | 'coin' | 'wand'
+export { specials, specialById, type SpecialPack }
 
-export type SpecialPack = {
-  id: string
-  name: string
-  description: string
-  tier: 'blue' | 'violet' | 'gold'
-  size: number
-  motif: SuitMotif | 'dual' | 'stars' | 'crown' | 'comet' | 'orbit'
-  weights: Partial<Record<Rank, number>>
-  // Match any value within a list and intersect the filters. Omitted lists are unrestricted.
-  /** Override how this edition is distributed, independent of its rarity. */
-  sources?: readonly ('market' | 'chest')[]
-  series?: readonly Card['pack']['id'][]
-  cardIds?: readonly number[]
-  traits?: readonly Trait[]
-  traitCount?: Card['traits']['length']
-}
-
-function suitPack(motif: SuitMotif, trait: Trait): SpecialPack {
-  return {
-    id: motif, motif, name: trait + '包', tier: 'blue', size: 3, traits: [trait],
-    description: '每张都有' + trait + '花色，R 或更高',
-    weights: { R: 60, SR: 29, SSR: 9, UR: 2 },
-  }
-}
-
-export const specials: SpecialPack[] = [
-  suitPack('sword', '长剑'),
-  suitPack('cup', '圣杯'),
-  suitPack('coin', '星币'),
-  suitPack('wand', '权杖'),
-  {
-    id: 'stars', motif: 'stars', name: '群星包', tier: 'blue', size: 3,
-    description: '全系列混抽，R 或更高',
-    weights: { R: 52, SR: 33, SSR: 12, UR: 3 },
-  },
-  {
-    id: 'dual', motif: 'dual', name: '双花色包', tier: 'violet', size: 3, traitCount: 2,
-    description: '每张都有两种花色，R 或更高',
-    weights: { R: 44, SR: 34, SSR: 17, UR: 5 },
-  },
-  {
-    id: 'comet', motif: 'comet', name: '彗星包', tier: 'violet', size: 2,
-    description: '全系列混抽，SR 或更高',
-    weights: { SR: 64, SSR: 29, UR: 7 },
-  },
-  {
-    id: 'orbit', motif: 'orbit', name: '星轨包', tier: 'violet', size: 4,
-    description: '全系列混抽，R 或更高',
-    weights: { R: 52, SR: 33, SSR: 12, UR: 3 },
-  },
-  {
-    id: 'crown', motif: 'crown', name: '王冠包', tier: 'gold', size: 1,
-    description: '必得一张 SSR 或 UR',
-    weights: { SSR: 75, UR: 25 },
-  },
-]
-
-export function specialById(id: string) {
-  return specials.find(pack => pack.id === id)
-}
-
-export function poolFor({ weights, series, cardIds, traits, traitCount }: SpecialPack): Card[] {
+export function poolFor({ weights, fixedDraw, series, cardIds, tags, traits, traitCount }: SpecialPack): Card[] {
   return cards.filter(card =>
-    (weights[card.rank] ?? 0) > 0 &&
+    (fixedDraw || (weights[card.rank] ?? 0) > 0) &&
     (!series || series.includes(card.pack.id)) &&
     (!cardIds || cardIds.includes(card.id)) &&
+    (!tags || card.tags?.some(tag => tags.includes(tag))) &&
     (!traits || card.traits.some(trait => traits.includes(trait))) &&
     (traitCount === undefined || traitCount === card.traits.length))
 }
@@ -94,6 +34,7 @@ function totalWeight(buckets: { weight: number }[]) {
 }
 
 export function packOdds(pack: SpecialPack, level: number): Partial<Record<Rank, number>> {
+  if (pack.fixedDraw) return fixedFirstOdds
   const buckets = bucketsFor(pack, level)
   const total = totalWeight(buckets)
   return Object.fromEntries(buckets.map(bucket => [bucket.rank, bucket.weight / total]))
@@ -104,6 +45,7 @@ function take<T>(items: T[], random: () => number) {
 }
 
 export function drawSpecial(pack: SpecialPack, level: number, random = Math.random): Card[] {
+  if (pack.fixedDraw) return drawFixed(poolFor(pack), random)
   const buckets = bucketsFor(pack, level)
   const result: Card[] = []
   while (result.length < pack.size && buckets.length) {
@@ -120,40 +62,95 @@ export function drawSpecial(pack: SpecialPack, level: number, random = Math.rand
 
 export const milestonePack = specialById('crown')!
 export const shelfSize = 6
+export const marketLevel = 2
 
-export function inRotation(pack: SpecialPack, source: 'market' | 'chest') {
-  return pack.sources?.includes(source) ?? (source === 'chest' || pack.tier !== 'gold')
+function canFill(pack: SpecialPack) {
+  const pool = poolFor(pack)
+  return pack.fixedDraw ? pack.size === 5 && supportsFixedDraw(pool)
+    : Number.isInteger(pack.size) && pack.size > 0 && pool.length >= pack.size
+}
+
+export function inRotation(pack: SpecialPack, source: 'market' | 'chest', level = Infinity) {
+  if (level < pack.unlockLevel || (source === 'market' && level < marketLevel)) return false
+  if (!(pack.sources?.includes(source) ?? (source === 'chest' || pack.tier !== 'gold'))) return false
+  return canFill(pack)
+}
+
+export function shopPacks(level: number): SpecialPack[] {
+  if (level < marketLevel) return []
+  return specials.filter(pack => pack === milestonePack
+    ? level >= pack.unlockLevel && canFill(pack)
+    : inRotation(pack, 'market', level))
 }
 
 export const shelfDuration = 10 * 60 * 1000
 export type Shelf = { slot: number; offers: string[]; claimed: number[] }
 
-export function shelfAt(previous: Shelf | null, now: number, seed: number): Shelf {
+export function shelfAt(previous: Shelf | null, now: number, seed: number, level: number): Shelf {
   const slot = Math.floor(now / shelfDuration)
-  if (previous && previous.slot >= slot) return previous
+  if (previous && previous.slot >= slot && (previous.offers.length || level < marketLevel)) return previous
+  if (level < marketLevel) return { slot, offers: [], claimed: [] }
   const random = seededRandom(Math.imul(seed, 0x9e3779b1) ^ Math.imul(slot, 0x85ebca6b))
-  // Gold packs come from chests and milestones only.
-  const available = specials.filter(pack => inRotation(pack, 'market'))
-  const offers = Array.from({ length: Math.min(shelfSize, available.length) }, () => take(available, random).id)
-  return { slot, offers, claimed: [] }
+  const available = specials.filter(pack => pack.id !== 'orbit' && inRotation(pack, 'market', level))
+  const offers = ['orbit']
+  const rows = shelvesFor(available)
+  const count = Math.min(rows.length, shelfSize - 1)
+  // Use a continuous sequence of turns so every row gets a slot, even when there
+  // are more rows than slots. Each visit advances one position inside that row.
+  const start = (seed >>> 0) + Math.max(0, slot) * count
+  for (let i = 0; i < count; i++) {
+    const turn = start + i
+    const row = turn % rows.length
+    const { items } = rows[row]
+    // A seeded shuffle keeps equally sized rows from always showing matching pairs.
+    const shuffle = seededRandom(Math.imul(seed + row, 0x9e3779b1))
+    for (let j = items.length - 1; j > 0; j--) {
+      const k = Math.floor(shuffle() * (j + 1))
+      const item = items[j]
+      items[j] = items[k]
+      items[k] = item
+    }
+    const visit = Math.floor(turn / rows.length)
+    offers.push(items[visit % items.length].id)
+  }
+  const extras = available.filter(pack => !offers.includes(pack.id))
+  while (offers.length < shelfSize) offers.push(extras.length ? take(extras, random).id : 'orbit')
+  return { slot, offers: Array.from({ length: shelfSize }, () => take(offers, random)), claimed: [] }
 }
 
-export function claimOffer(shelf: Shelf, slot: number, index: number, now: number): Shelf {
+export function claimOffer(shelf: Shelf, slot: number, index: number, now: number, level: number): Shelf {
   if (slot !== shelf.slot || slot !== Math.floor(now / shelfDuration) ||
     !Number.isInteger(index) || index < 0 || index >= shelf.offers.length ||
     shelf.claimed.includes(index)) return shelf
   const pack = specialById(shelf.offers[index])
-  if (!pack || !inRotation(pack, 'market')) return shelf
+  if (!pack || !inRotation(pack, 'market', level)) return shelf
   return { ...shelf, claimed: [...shelf.claimed, index] }
 }
 
 export const chestTierOdds = { blue: 0.75, violet: 0.23, gold: 0.02 } as const
 
-export function chestDrop(random = Math.random): SpecialPack {
+function chestPools(level: number) {
+  const eligible = specials.filter(pack => inRotation(pack, 'chest', level))
+  const pool = (tier: SpecialPack['tier']) => eligible.filter(pack => pack.tier === tier)
+  const blue = pool('blue')
+  const violet = pool('violet')
+  const gold = pool('gold')
+  const b = blue.length ? chestTierOdds.blue : 0
+  const v = violet.length ? chestTierOdds.violet : 0
+  const g = gold.length ? chestTierOdds.gold : 0
+  const total = b + v + g
+  return { blue, violet, gold, odds: { blue: b / total, violet: v / total, gold: g / total } }
+}
+
+export function chestOdds(level: number) {
+  return chestPools(level).odds
+}
+
+export function chestDrop(level: number, random = Math.random): SpecialPack {
+  const { odds, blue, violet, gold } = chestPools(level)
   const roll = random()
-  const { blue, violet } = chestTierOdds
-  const tier = roll < blue ? 'blue' : roll < blue + violet ? 'violet' : 'gold'
-  return take(specials.filter(pack => pack.tier === tier && inRotation(pack, 'chest')), random)
+  if (roll < odds.blue || odds.blue === 1) return take(blue, random)
+  return take(!gold.length || roll < odds.blue + odds.violet ? violet : gold, random)
 }
 
 export function nextMilestone(lastClaimedLevel: number) {

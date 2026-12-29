@@ -1,0 +1,56 @@
+/* The table and the book use the same leather board and printed stamp. */
+.desk-album {
+  --width: min(31vw, 40dvh);
+  position: absolute;
+  container-type: inline-size;
+  width: var(--width);
+  left: calc(var(--width) * -.28);
+  top: calc(100% - var(--width) * 1.04);
+  rotate: -18deg;
+  border-radius: 4% / 3%;
+  box-shadow: 1px 3px 0 #143e34, 2px 6px 1px #0d362d, 1px 8px 1px #bcaf97,
+    1px 12px 0 #e4dac7, 1px 16px 0 #14443c, 1px 18px 0 #0b3329,
+    3px 23px 8px #4d331933, 5px 26px 24px #4d331958;
+}
+.desk-album .sp-leather { cursor: pointer; touch-action: manipulation; }
+.desk-album[data-away='true'] { opacity: 0; pointer-events: none; }
+.lobby:has(.sp-piles) .desk-album { --width: min(18vw, 23dvh); }
+.sp-paper .sp-leather {
+  background:
+    linear-gradient(90deg,#0b2719aa,transparent 3% 6%,#12231caa 8%,#9ac0b44a 9%, transparent 11%),
+    linear-gradient(112deg, #458b7d, #1e594e 72%, #14473d);
+  box-shadow: inset 0 1px 3px #d7eed861, inset -2px -3px 4px #10261769, inset 0 0 0 1px #194138;
+}
+.sp-paper .sp-stamp .sp-paw-mark { width: 32cqw; position: absolute; top: 12%; right: 5%; rotate: 9deg; }
+.sp-paper .sp-stamp .sp-wordmark { width: 65cqw; }
+.sp-paper .sp-stamp::after {
+  content: '';
+  position: absolute;
+  border-radius: 0 1.8cqw 1.8cqw 0;
+  left: 107.2%;
+  top: 24%;
+  width: 6cqw;
+  height: 18cqw;
+  background: #edb04a;
+  box-shadow: 0 21cqw #da7053, 0 42cqw #73b3b4;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .desk-album { transition: filter .22s; }
+  .desk-album:has(:enabled:hover) { filter: brightness(1.09); }
+}
+@media (max-width: 740px) and (orientation: portrait) {
+  .desk-album {
+    --width: min(34vw, 20dvh);
+    top: calc(100% - var(--dock) - var(--width) * .88);
+    left: calc(var(--width) * -.33);
+  }
+  .lobby:has(.sp-piles) .desk-album {
+    --width: clamp(92px, 25vw, 116px);
+    top: calc(100% - var(--dock) - var(--width) * .94);
+  }
+  .lobby .sp-piles { bottom: max(100px, 14dvh); }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .desk-album { --width: 32dvh; }
+  .lobby:has(.sp-piles) .desk-album { --width: 21dvh; }
+}

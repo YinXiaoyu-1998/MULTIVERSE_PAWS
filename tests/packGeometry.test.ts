@@ -1,20 +1,30 @@
 import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { cardGeometry, packGeometry, PackOpener, paintPack } from '../src/ui'
+import { cardGeometry, packGeometry, PackOpener, paintPack, TraitGem, type Trait } from '../src/ui'
 import { wrapper, wrapperBack } from '../src/art/print'
+import { coverTraits } from '../src/art/special'
+import { specials } from '../src/packCatalog'
 import { packs } from '../src/game'
 import { seriesArt } from '../src/art/expansions'
 
 const { window } = new JSDOM('<!doctype html><html><body></body></html>')
+const tokens = window.document.createElement('style')
+tokens.textContent = readFileSync(new URL('../src/ui/tokens.css', import.meta.url), 'utf8')
+window.document.head.append(tokens)
+class RecordedPath {
+  constructor(readonly d: string) {}
+}
 type Draw = { canvas: HTMLCanvasElement; method: string; args: unknown[] }
 const draws: Draw[] = []
 let sequence = 0
 Object.assign(globalThis, {
   window,
+  Path2D: RecordedPath,
   document: window.document,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame() {
@@ -24,9 +34,15 @@ Object.assign(globalThis, {
 })
 window.HTMLCanvasElement.prototype.getContext = function () {
   const canvas = this
+  const alpha: number[] = []
   return new Proxy(
     {
       canvas,
+      globalAlpha: 1,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineJoin: 'miter',
       measureText: (text: string) => ({ width: text.length * 10 }),
       createLinearGradient: () => ({ addColorStop() {} }),
       createRadialGradient: () => ({ addColorStop() {} }),
@@ -36,6 +52,13 @@ window.HTMLCanvasElement.prototype.getContext = function () {
         const value = Reflect.get(target, key)
         if (value !== undefined) return value
         return (...args: unknown[]) => {
+          if (key === 'save') alpha.push(target.globalAlpha)
+          if (key === 'restore') target.globalAlpha = alpha.pop()!
+          if (args[0] instanceof RecordedPath) {
+            const ink = key === 'fill' ? target.fillStyle : target.strokeStyle
+            args.push(ink, target.globalAlpha)
+            if (key === 'stroke') args.push(target.lineWidth, target.lineJoin)
+          }
           draws.push({ canvas, method: String(key), args })
         }
       },
@@ -209,6 +232,54 @@ test('every special edition has its own foil print, matching back, correct card 
     assert.ok(draws.some(d => d.canvas === back && d.method === 'drawImage' && d.args[0] === front))
   }
   assert.equal(fronts.size, specials.length)
+})
+
+function svgPaint(trait: Trait) {
+  const svg = document.createElement('div')
+  svg.innerHTML = renderToStaticMarkup(createElement(TraitGem, { trait }))
+  const tokens = getComputedStyle(document.documentElement)
+  return [...svg.querySelectorAll('path')].flatMap(path => {
+    const d = new RecordedPath(path.getAttribute('d')!)
+    const alpha = Number(path.getAttribute('opacity') ?? 1)
+    return ['fill', 'stroke'].flatMap(method => {
+      const ink = path.getAttribute(method)
+      if (!ink || ink === 'none') return []
+      const color = tokens.getPropertyValue(ink.slice(4, -1)).trim()
+      assert.match(color, /^#[0-9a-f]{3,6}$/i, ink)
+      const args: unknown[] = [d, color, alpha]
+      if (method === 'stroke') {
+        args.push(Number(path.getAttribute('stroke-width')), path.parentElement!.getAttribute('stroke-linejoin'))
+      }
+      return [{ method, args }]
+    })
+  })
+}
+
+test('all nine suit prints use the standalone SVG paths, inks, opacity and strokes in order', () => {
+  const suits = specials.filter(pack => pack.traits || pack.motif === 'dual')
+  assert.equal(suits.length, 9)
+  for (const pack of suits) {
+    const expected = pack.traits ?? ['圣杯', '权杖'] as const
+    assert.deepEqual(coverTraits(pack), expected)
+    // A separate print key exercises the renderer even if a previous test cached the front.
+    const front = wrapper({ ...pack, id: 'check-' + pack.id })
+    const print = draws.filter(draw => draw.canvas === front)
+    const paths = print.filter(draw => draw.args[0] instanceof RecordedPath)
+    assert.deepEqual(paths.map(({ method, args }) => ({ method, args })), expected.flatMap(svgPaint), pack.name)
+    const foilEnd = print.findLastIndex(draw => draw.method === 'fillRect')
+    assert.ok(foilEnd < print.indexOf(paths[0]), 'foil must not tint the gem')
+    const offsets = print.slice(foilEnd + 1).filter(draw => draw.method === 'translate')
+    const shifts = offsets.filter(draw => draw.args[0] === 0)
+    assert.deepEqual(shifts.map(draw => draw.args[1]), expected.flatMap(() => [-0.6, 2]))
+    if (pack.motif === 'dual') {
+      assert.equal(pack.traitCount, 2)
+      assert.equal(pack.traits, undefined)
+      const centers = offsets.filter(draw => Number(draw.args[0]) > 0)
+      assert.equal(centers.length, 2)
+      assert.notEqual(centers[0].args[0], centers[1].args[0])
+      assert.notEqual(centers[0].args[1], centers[1].args[1])
+    }
+  }
 })
 
 test('long pack inventory re-centres on the selection when the viewport narrows', () => {

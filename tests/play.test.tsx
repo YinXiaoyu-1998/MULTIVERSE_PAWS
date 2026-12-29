@@ -17,6 +17,7 @@ const { window } = new JSDOM('<!doctype html><html><body></body></html>')
 const frames = new Map<number, FrameRequestCallback>()
 let sequence = 0
 Object.assign(globalThis, {
+  Path2D: class {},
   window,
   document: window.document,
   getComputedStyle: window.getComputedStyle.bind(window),
@@ -1257,6 +1258,8 @@ test('the gallery binder keeps all twenty portrait slots and their frames throug
   click('翻开封面')
   tick()
   const first = slots()
+  assert.equal(ui.container.querySelector('.bookplate span')?.textContent, '已收集 20 / 61 张')
+  assert.equal(ui.container.querySelector('.bookplate canvas'), null)
   const snapshots = [first]
   for (let i = 0; i < 2; i++) {
     click('下一页')
@@ -1665,6 +1668,8 @@ test('cover pairs select matching game prints and catalog subsets without rollin
     assert.ok(within(art).getByText('0 / ' + pack.entries.length))
     click('试撕' + pack.name + '卡包')
     assert.equal(window.location.hash, '#pack')
+    assert.ok(ui.container.querySelector('.gallery > .sp-tablecloth'))
+    assert.ok(ui.getByRole('main').classList.contains('sp-paper'))
     assert.ok(ui.getByLabelText('撕开' + pack.name + '卡包顶部封条'))
     assert.equal(ui.getByLabelText(pack.name).getAttribute('aria-pressed'), 'true')
     assert.equal(ui.getByLabelText('粒子样式').selectedOptions[0].text, effects[i])
@@ -1763,6 +1768,7 @@ test('NightSky sizes the background to its host and disconnects on unmount', () 
 
 test('the live lobby settles a pending tear once, awards levels, and lets a new player spend free packs', async t => {
   t.mock.method(Date, 'now', () => 1_800_000_000_000)
+  t.mock.method(Math, 'random', () => 0.25)
   const { Play } = await import('../src/Play')
   const { playerKey } = await import('../src/playerStore')
   const { specialById } = await import('../src/market')
@@ -1788,8 +1794,13 @@ test('the live lobby settles a pending tear once, awards levels, and lets a new 
   const button = (name: string | RegExp) => view.getByRole('button', { name })
   const click = (name: string | RegExp) => fireEvent.click(button(name))
   const nav = (name: string) => fireEvent.click(within(view.getByRole('navigation', { name: '游戏导航' })).getByRole('button', { name }))
-  nav('市场')
-  assert.ok(view.getByText(/市场将在 2 级开放/))
+  nav('商店')
+  assert.ok(view.getByText(/商店将在 2 级开放/))
+  assert.equal(view.container.querySelector('.cabinet, .display-pack'), null)
+  assert.doesNotMatch(view.container.innerHTML, /群星包|长剑包|王冠包|高阶/)
+  click(/等级宝箱，待开启 0/)
+  assert.doesNotMatch(view.getByRole('dialog').textContent!, /王冠包|高阶/)
+  click('关闭')
   click('去开包')
   click(/撕开.*顶部封条/)
   const reserved = read()
@@ -1812,27 +1823,48 @@ test('the live lobby settles a pending tear once, awards levels, and lets a new 
   click('开启 1 个宝箱')
   assert.equal(read().boxes, 0)
   assert.equal(read().stats.boxes, 1)
-  click('收下')
-  nav('市场')
+  const chestPack = specialById(Object.keys(read().stock)[0])!
+  assert.ok(within(view.getByRole('dialog', { name: '宝箱奖励' })).getByText(/1 包已上桌/))
+  click('关闭')
+  assert.ok(button('撕开' + chestPack.name + '顶部封条'))
+  assert.deepEqual(read().pending, [])
+  nav('商店')
+  assert.equal(view.container.querySelectorAll('.shop-shelf').length, 1)
+  assert.equal(view.container.querySelectorAll('.display-pack').length, 2)
+  assert.doesNotMatch(view.container.innerHTML, /长剑包|花色包|王冠包|高阶/)
   const [id] = read().shelf.offers
   const pack = specialById(id)!
   click('领取' + pack.name)
-  assert.ok(button('已领取' + pack.name).hasAttribute('disabled'))
+  const copies = read().shelf.offers.filter(item => item === id).length
+  assert.equal(read().shelf.claimed.length, 1)
+  if (copies === 1) assert.ok(button('已领取' + pack.name).hasAttribute('disabled'))
+  else assert.ok(!button('领取' + pack.name).hasAttribute('disabled'))
   click('全部领取')
   assert.equal(read().stats.claims, 6)
-  click('收下')
+  const drops = within(view.getByRole('dialog', { name: '本轮领取' }))
+  assert.ok(drops.getByText(/5 包已上桌/))
+  const rest = read().shelf.offers.slice(1)
+  for (const key of new Set(rest)) {
+    const amount = rest.filter(other => other === key).length
+    assert.ok(drops.getByRole('button', { name: specialById(key)!.name + ' ×' + amount }))
+  }
+  click('关闭')
   view.unmount()
   view = mount()
-  nav('市场')
+  nav('商店')
   assert.ok(button('本轮已领完').hasAttribute('disabled'))
-  nav('背包')
-  click(pack.name + '详情与概率')
-  assert.equal((view.getByLabelText('选择概率卡包') as HTMLSelectElement).value, id)
+  nav('开包')
+  if (chestPack.id !== id) click(pack.name)
+  click('查看' + pack.name + '抽卡概率')
+  assert.ok(view.getByRole('dialog', { name: pack.name }))
+  assert.equal(view.queryByLabelText('选择概率卡包'), null)
   click('关闭')
-  click('选择' + pack.name)
   const count = read().stock[id]
-  assert.equal(button(pack.name).getAttribute('aria-pressed'), 'true')
-  assert.equal(button(pack.name).getAttribute('aria-description'), '剩余 ' + count + ' 包')
+  assert.ok(button('撕开' + pack.name + '顶部封条'))
+  if (count > 1) {
+    assert.equal(button(pack.name).getAttribute('aria-pressed'), 'true')
+    assert.equal(button(pack.name).getAttribute('aria-description'), '剩余 ' + (count - 1) + ' 包')
+  } else assert.equal(view.queryByRole('button', { name: pack.name }), null)
   click(/撕开.*顶部封条/)
   const result = read().pending
   assert.equal(result.length, pack.size)
@@ -1844,20 +1876,49 @@ test('the live lobby settles a pending tear once, awards levels, and lets a new 
     assert.ok(view.getByText(library.find(c => c.id === result[i])!.name))
     await act(async () => { click(i + 1 === result.length ? '下一包' : '下一张') })
   }
+  if (view.queryByRole('dialog')) click('关闭')
   nav('奖杯')
   click('已获得')
-  assert.ok(view.getByText('市场常客'))
+  assert.ok(view.getByText('商店常客'))
   assert.ok(view.getByText('开箱能手'))
   const xp = read().xp
   nav('开包')
   assert.equal(read().xp, xp)
   assert.equal(read().stats.opened, 2)
 
-  // A milestone offered by the celebration and the market is a single grant.
+  // Finish a level in a rotation whose six stock slots have all been spent.
   view.unmount()
   const { restorePlayer, firstPack } = await import('../src/progression')
   const { xpForLevel } = await import('../src/level')
-  const almost = restorePlayer({ ...read(), selected: firstPack, xp: xpForLevel(9) })
+  const deadline = restorePlayer({
+    xp: xpForLevel(3) - 1, muted: true, stock: { orbit: 1 }, selected: firstPack,
+    stats: { opened: 1 }, earned: { opened: 1 }, shelf: read().shelf,
+  })
+  map.set(playerKey, JSON.stringify(deadline))
+  view = mount()
+  click('撕开星轨包顶部封条')
+  tick()
+  for (let i = 0; i < 5; i++) {
+    await settle(true)
+    assert.equal(view.queryByText('花色包上新'), null)
+    await act(async () => { click(i === 4 ? '下一包' : '下一张') })
+  }
+  assert.ok(view.getByText('花色包上新'))
+  click('选取圣杯包')
+  assert.ok(view.getByLabelText('撕开圣杯包顶部封条'))
+  assert.equal(read().stock.cup, 1)
+  assert.equal(read().pending.length, 0)
+  assert.equal(read().shelf.claimed.length, 6)
+  click('上包收获')
+  assert.equal(view.queryByLabelText('选取长剑包'), null)
+  click('关闭')
+  nav('商店')
+  assert.ok(button('本轮已领完').hasAttribute('disabled'))
+  assert.ok(button('待补货长剑包').hasAttribute('disabled'))
+
+  // A milestone offered by the celebration and the market is a single grant.
+  view.unmount()
+  const almost = restorePlayer({ ...read(), stock: { ...read().stock, orbit: 1 }, selected: firstPack, xp: xpForLevel(9) })
   const prior = almost.stock.crown ?? 0
   map.set(playerKey, JSON.stringify({ ...almost, xp: xpForLevel(10) - 1 }))
   view = mount()
@@ -1871,9 +1932,12 @@ test('the live lobby settles a pending tear once, awards levels, and lets a new 
   click('领取王冠包')
   assert.equal(read().stock.crown, prior + 1)
   assert.equal(read().milestone, 10)
-  click('收下')
-  nav('市场')
-  assert.ok(button('Lv. 20').hasAttribute('disabled'))
+  assert.ok(within(view.getByRole('dialog', { name: '等级赠礼' })).getByText(/1 包已上桌/))
+  click('王冠包 ×1')
+  assert.ok(button('撕开王冠包顶部封条'))
+  assert.deepEqual(read().pending, [])
+  nav('商店')
+  assert.ok(button('Lv. 20王冠包').hasAttribute('disabled'))
   assert.equal(read().stock.crown, prior + 1)
 })
 
@@ -1933,8 +1997,11 @@ test('pack caption and edge hints never expand the tear target or reveal the con
   assert.deepEqual(opened, ['春'])
 })
 
-test('level-one bag returns directly to the seal and keeps the named odds shortcut available', async t => {
+test('the old bag link falls back to the desk with the named odds shortcut and three tabs', async t => {
   const { Play } = await import('../src/Play')
+  const hash = window.location.hash
+  window.location.hash = '#bag'
+  t.after(() => { window.location.hash = hash })
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const map = new Map<string, string>()
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -1948,13 +2015,263 @@ test('level-one bag returns directly to the seal and keeps the named odds shortc
   mockDialog()
   const page = render(<Play />)
   const click = (name: string | RegExp) => fireEvent.click(page.getByRole('button', { name }))
-  click('背包')
-  click('去开包')
-  assert.ok(page.getByLabelText(/撕开.*顶部封条/))
-  click(/查看赛博朋克 2077抽卡概率/)
+  assert.ok(page.getByLabelText('撕开星轨包顶部封条'))
+  assert.equal(page.queryByLabelText('选择卡包'), null)
+  assert.equal(page.container.querySelector('.pixel-icon, [shape-rendering="crispEdges"]'), null)
+  const nav = within(page.getByRole('navigation', { name: '游戏导航' }))
+  assert.deepEqual(nav.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['开包', '奖杯', '商店'])
+  assert.ok(nav.getByRole('button', { name: '开包', current: 'page' }))
+  click(/查看星轨包抽卡概率/)
   const panel = page.getByRole('dialog')
-  assert.ok(within(panel).getByText('普通系列包末张概率'))
-  assert.ok(within(panel).getByText('特殊包首张概率'))
+  assert.ok(within(panel).getByText('末张保底概率'))
+  assert.ok(within(panel).getByText('SR 70%'))
+  assert.ok(within(panel).getByText('查看可抽卡牌'))
+  assert.ok(within(panel).getByText('已收录 0 / 61'))
+  assert.equal(panel.querySelector('select, .collector-level'), null)
+  assert.doesNotMatch(panel.textContent!, /等级|经验|高阶|稀有度|重算|XP/)
   click('关闭')
-  assert.ok(page.getByText('收集 0 / 12'))
+  click(/收藏家等级 1/)
+  assert.equal(page.getByRole('dialog').querySelector('.pack-details, select'), null)
+  assert.ok(page.getByRole('dialog').querySelector('.collector-level'))
+  click('关闭')
+  assert.ok(page.getByText('全系列混抽'))
+})
+
+test('desk and header carry the same cover, open to the first leaf and put it back without spending', async t => {
+  const { Play } = await import('../src/Play')
+  const { playerKey } = await import('../src/playerStore')
+  const { restorePlayer } = await import('../src/progression')
+  const { xpForLevel } = await import('../src/level')
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const map = new Map<string, string>()
+  const player = restorePlayer({
+    xp: xpForLevel(17), owned: [4, 12, 20], stock: { orbit: 4, marvel: 3, cup: 2, 'premium-marvel': 1 },
+    selected: 'special:marvel', muted: true,
+  })
+  map.set(playerKey, JSON.stringify(player))
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => map.set(key, value),
+  } })
+  const media = window.matchMedia
+  let reduce = false
+  window.matchMedia = () => ({ matches: reduce, addEventListener() {}, removeEventListener() {} } as MediaQueryList)
+  t.after(() => {
+    window.matchMedia = media
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  mockDialog()
+  const view = render(<React.StrictMode><Play /></React.StrictMode>)
+  const corner = view.getByLabelText('打开桌角卡册')
+  const home = corner.parentElement!
+  Object.defineProperty(home, 'offsetWidth', { value: 100 })
+  home.getBoundingClientRect = () => new window.DOMRect(-30, 510, 148, 202)
+  const click = (label: string) => fireEvent.click(view.getByLabelText(label))
+  const dialog = () => view.getByRole('dialog', { name: '卡册' })
+  const shelf = () => dialog().querySelector('.sp-book')!
+  const current = () => JSON.parse(map.get(playerKey)!)
+  assert.ok(corner.querySelector('.sp-stamp'))
+  assert.equal(view.container.querySelector('.pencil, .dice'), null)
+  click('高阶漫威包')
+  assert.equal(current().selected, 'special:premium-marvel')
+  assert.deepEqual(current().stock, player.stock)
+  assert.equal(view.queryByLabelText('高阶漫威包'), null)
+  click('打开桌角卡册')
+  assert.equal(dialog().dataset.phase, 'arriving')
+  assert.equal(home.dataset.away, 'true')
+  await act(async () => tick())
+  assert.equal(dialog().dataset.phase, 'opening')
+  assert.equal(shelf().getAttribute('data-turn'), '1')
+  assert.ok(transitions.some(f => String(f[0].transform).includes('translate(44px, 611px)')))
+  tick()
+  assert.equal(dialog().dataset.phase, 'reading')
+  assert.ok(view.getByText('1 / 10'))
+  assert.ok(within(dialog()).getByLabelText(/罗格·阿曼迪亚斯/).textContent?.includes('NO. 004'))
+  assert.ok(dialog().classList.contains('sp-paper'))
+  assert.equal(dialog().querySelector('.bookplate span')?.textContent, '已收集 3 / 61 张')
+  assert.equal(dialog().querySelector('.bookplate canvas'), null)
+  assert.ok(dialog().querySelector('.bookplate .sp-wordmark'))
+  assert.equal(shelf().querySelector('.missing-card .sp-back'), null)
+  click('下一页')
+  tick()
+  assert.ok(view.getByText('2–3 / 10'))
+  click('关闭卡册')
+  assert.equal(dialog().dataset.phase, 'closing')
+  assert.equal(shelf().getAttribute('data-turn'), '-1')
+  assert.ok(shelf().querySelector('.sp-turning.sp-left[data-page="1"]'))
+  assert.ok(shelf().querySelector('.sp-right[data-page="2"]'))
+  tick()
+  assert.equal(dialog().dataset.phase, 'returning')
+  await act(async () => tick())
+  assert.equal(view.queryByRole('dialog'), null)
+  assert.equal(home.dataset.away, 'false')
+  assert.ok(view.getByLabelText('撕开高阶漫威包顶部封条'))
+  assert.deepEqual(current().stock, player.stock)
+  assert.equal(current().xp, player.xp)
+  reduce = true
+  fireEvent.click(view.getByRole('button', { name: /卡册 3\/61/ }))
+  assert.equal(dialog().dataset.phase, 'reading')
+  assert.ok(view.getByText('1 / 10'))
+  click('关闭卡册')
+  assert.equal(view.queryByRole('dialog'), null)
+  assert.equal(frames.size, 0)
+})
+
+test('the shelf previews every wrapper, matches the printed gems and opens the same sample on the desk', async t => {
+  const { specials } = await import('../src/packCatalog')
+  const hash = window.location.hash
+  window.location.hash = '#shelf'
+  t.after(() => { window.location.hash = hash })
+  mockDialog()
+  const ui = render(<Gallery />)
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name }))
+  const cabinet = ui.getByLabelText('卡包货架')
+  assert.equal(cabinet.querySelectorAll('canvas').length, specials.length)
+  assert.equal(cabinet.querySelectorAll('.shop-shelf').length, 5)
+  for (const pack of specials) {
+    const button = within(cabinet).getByLabelText('试撕' + pack.name)
+    assert.ok(button.querySelector('.reward-print'))
+    assert.ok(button.textContent?.includes(pack.size + ' 张'))
+    const traits = [...button.querySelectorAll('[data-trait]')].map(g => g.getAttribute('data-trait'))
+    assert.deepEqual(traits, pack.id === 'dual' ? ['圣杯', '权杖'] : pack.traits ?? [])
+  }
+  fireEvent.click(ui.getByRole('checkbox', { name: '减少动态效果' }))
+  click('试撕高阶圣杯包')
+  assert.ok(ui.getByLabelText('撕开高阶圣杯包顶部封条'))
+  assert.equal(ui.getByLabelText('高阶星币包').getAttribute('aria-pressed'), 'false')
+  click('高阶星币包')
+  click('打开桌角卡册')
+  const album = ui.getByRole('dialog', { name: '卡册' })
+  assert.equal(album.dataset.phase, 'reading')
+  assert.equal(album.querySelector('.bookplate span')?.textContent, '已收集 8 / 61 张')
+  assert.equal(album.querySelector('.bookplate canvas'), null)
+  click('下一页')
+  assert.ok(within(album).getByText('2–3 / 10'))
+  click('上一页')
+  click('关闭卡册')
+  assert.ok(ui.getByLabelText('撕开高阶星币包顶部封条'))
+  click('货架')
+  click('试撕双花色包')
+  assert.ok(ui.getByLabelText('撕开双花色包顶部封条'))
+})
+
+test('the actual shop exposes only eligible packs and redemption opens the chosen pack without revealing others', async t => {
+  const { Play } = await import('../src/Play')
+  const { playerKey } = await import('../src/playerStore')
+  const { restorePlayer } = await import('../src/progression')
+  const { xpForLevel } = await import('../src/level')
+  const { shopPacks, packOdds, specialById } = await import('../src/market')
+  mockDialog()
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const map = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => map.set(key, value),
+  } })
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  for (const level of [2, 3, 4, 5, 7, 9, 10, 12, 15, 17]) {
+    const sample = restorePlayer({
+      xp: xpForLevel(level), muted: true, stats: { repeats: 20 }, stock: { orbit: 1 },
+    })
+    map.set(playerKey, JSON.stringify(sample))
+    const view = render(<Play />)
+    const click = (name: string | RegExp) => fireEvent.click(view.getByRole('button', { name }))
+    click('商店')
+    const expected = shopPacks(level)
+    const shelf = view.container.querySelector('.cabinet')!
+    assert.equal(shelf.querySelectorAll('article').length, expected.length)
+    assert.equal(shelf.querySelectorAll('section').length, new Set(expected.map(p => p.shelfId)).size)
+    for (const p of expected) assert.ok(within(shelf as HTMLElement).getByLabelText(p.name + '详情与概率'))
+    if (level < 10) assert.doesNotMatch(view.container.innerHTML, /王冠包/)
+    if (level < 12) assert.doesNotMatch(view.container.innerHTML, /高阶/)
+    if (level === 2) {
+      const read = () => JSON.parse(map.get(playerKey)!) as typeof sample
+      click('领取群星包')
+      assert.ok(view.getByRole('button', { name: '商店', current: 'page' }))
+      assert.ok(view.getByText('群星包 ×1 已上桌'))
+      assert.ok(view.getByRole('button', { name: '去开包' }))
+      assert.deepEqual(read().stock, { orbit: 1, stars: 1 })
+      click('开包')
+      assert.ok(view.getByLabelText('撕开星轨包顶部封条'))
+      assert.equal(view.getByLabelText('群星包').getAttribute('aria-description'), '剩余 1 包')
+      click('群星包')
+      click('商店')
+      click('领取星轨包')
+      assert.ok(view.getByText('星轨包 ×1 已上桌'))
+      const before = read()
+      assert.equal(before.selected, 'special:stars')
+      assert.deepEqual(before.stock, { orbit: 2, stars: 1 })
+      click('去开包')
+      assert.ok(view.getByLabelText('撕开星轨包顶部封条'))
+      assert.deepEqual(read(), { ...before, selected: 'special:orbit' })
+      assert.deepEqual(read().pending, [])
+    }
+    if (level === 3) {
+      click(/新品赠礼/)
+      click('选取圣杯包')
+      assert.ok(view.getByText('圣杯包 ×1 已上桌'))
+      assert.ok(view.getByLabelText('撕开圣杯包顶部封条'))
+      click('商店')
+      assert.equal(view.queryByText('新品赠礼'), null)
+      click(/自选卡包/)
+      const picks = view.getByRole('dialog')
+      assert.doesNotMatch(picks.textContent!, /星币包|王冠包|高阶|漫威/)
+      click('选取长剑包')
+      assert.ok(view.getByText('长剑包 ×1 已上桌'))
+      assert.ok(view.getByLabelText('撕开长剑包顶部封条'))
+      const state = JSON.parse(map.get(playerKey)!)
+      assert.deepEqual(state.stock, { orbit: 1, cup: 1, sword: 1 })
+      assert.deepEqual(state.shelf.claimed, [])
+      assert.equal(state.spentPicks, 1)
+      assert.equal(state.pending.length, 0)
+      click('商店')
+    }
+    if (level === 12) {
+      click('高阶圣杯包详情与概率')
+      const details = view.getByRole('dialog', { name: '高阶圣杯包' })
+      assert.equal(details.querySelector('select, .collector-level'), null)
+      assert.doesNotMatch(details.textContent!, /收藏家等级|王冠包|权杖包|经验|XP|归一|重算|Lv\./)
+      assert.ok(within(details).getByText('首张概率'))
+      const odds = packOdds(specialById('premium-cup')!, 12)
+      assert.ok(within(details).getByText('SR ' + (100 * odds.SR!).toFixed(2) + '%'))
+      assert.equal(details.querySelectorAll('.pack-odds b').length, 3)
+      fireEvent.click(within(details).getByText('查看可抽卡牌'))
+      assert.ok(within(details).getByText('漩涡鸣人'))
+      assert.equal(within(details).queryByText('金刚狼'), null)
+      click('关闭')
+    }
+    if (level === 17) {
+      const read = () => JSON.parse(map.get(playerKey)!) as typeof sample
+      click('全部领取')
+      const earned = read()
+      click('关闭')
+      click('开包')
+      const count = Object.keys(earned.stock).length
+      assert.ok(count >= 5)
+      assert.ok(view.getByText('共 2 包'))
+      click('打开卡包盒')
+      const box = view.getByRole('dialog', { name: '卡包盒' })
+      assert.ok(within(box).getByText('共 ' + count + ' 款 · 7 包'))
+      assert.equal(box.querySelectorAll('.sp-box-item').length, count)
+      for (const [id, amount] of Object.entries(earned.stock)) {
+        const item = within(box).getByLabelText(specialById(id)!.name)
+        assert.equal(item.getAttribute('aria-description'), '共 ' + amount + ' 包')
+      }
+      const offTable = Object.keys(earned.stock).find(id => !view.container.querySelector(
+        '.sp-pile[aria-label="' + specialById(id)!.name + '"]'))!
+      const pack = specialById(offTable)!
+      fireEvent.click(within(box).getByLabelText(pack.name))
+      assert.equal(view.queryByRole('dialog'), null)
+      assert.ok(view.getByLabelText('撕开' + pack.name + '顶部封条'))
+      assert.deepEqual(read(), { ...earned, selected: 'special:' + offTable })
+      click('打开卡包盒')
+      click('关闭卡包盒')
+      assert.deepEqual(read().stock, earned.stock)
+    }
+    view.unmount()
+  }
 })

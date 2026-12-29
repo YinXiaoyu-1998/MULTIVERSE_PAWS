@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Grid2X2, Grid3X3, Heart, LockKeyhole, X } from 'lucide-react'
 import {
+  BinderCover,
+  binderPageRatio,
   CardBinder,
   cardGeometry,
   SeriesCover,
@@ -11,10 +13,9 @@ import {
   motion,
   useReducedMotion,
 } from './ui'
-import { kitten } from './art/cat'
 import { seriesArt } from './art/expansions'
 import { DetailCard, Face, label, reveals } from './EditionCard'
-import { cards as library, packs, type Card } from './game'
+import { cards as library, packs, type Card } from './editions'
 import type { PackSound } from './sound'
 
 type Likes = { likes: number[]; like: (id: number) => void }
@@ -56,18 +57,25 @@ export function Deck({ cards, done, sound, reduced, ...likes }: Props) {
   )
 }
 
-function Bookplate({ count }: { count: number }) {
-  const sticker = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    sticker.current!.getContext('2d')!.drawImage(kitten(0), 0, 0)
-  }, [])
+export function Bookplate({ count }: { count: number }) {
   return (
     <div className="bookplate">
       <Wordmark />
-      <span>
-        已收集 {count} / {library.length} 张
-      </span>
-      <canvas ref={sticker} width={96} height={96} aria-hidden />
+      <span>已收集 {count} / {library.length} 张</span>
+    </div>
+  )
+}
+
+export function DeskAlbum({ ref, away, disabled, open }: {
+  ref?: Ref<HTMLDivElement>
+  away: boolean
+  disabled: boolean
+  open: (source: HTMLElement) => void
+}) {
+  return (
+    <div className="desk-album" ref={ref} style={{ aspectRatio: binderPageRatio }} data-away={away}>
+      <BinderCover aria-label="打开桌角卡册" title="打开卡册" disabled={disabled}
+        onClick={event => open(event.currentTarget.parentElement!)} />
     </div>
   )
 }
@@ -120,13 +128,17 @@ export function albumPages(columns: 2 | 3) {
 type AlbumProps = Likes & {
   owned: number[]
   close: () => void
-  sound: PackSound
+  entry?: HTMLElement
+  reduced?: boolean
+  sound?: PackSound
 }
 
-export function Album({ owned, close, sound, ...likes }: AlbumProps) {
+type AlbumPhase = 'arriving' | 'opening' | 'reading' | 'closing' | 'returning'
+
+export function Album({ owned, close, sound, entry, reduced: force, ...likes }: AlbumProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const study = useRef<HTMLDivElement>(null)
-  const reduced = useReducedMotion()
+  const reduced = useReducedMotion(force)
   const origin = useRef<HTMLButtonElement | null>(null)
   const [detail, show] = useState<Card | null>(null)
   const [onlyLiked, toggle] = useState(false)
@@ -135,11 +147,59 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
   type Position = number | 'inside' | 'back'
   const [page, go] = useState<Position>(-1)
   const [savedPage, remember] = useState<Position>(-1)
-  useEffect(() => {
+  const [phase, setPhase] = useState<AlbumPhase>(entry ? 'arriving' : 'reading')
+  const busy = phase !== 'reading'
+  useLayoutEffect(() => {
     const element = dialog.current!
     element.showModal()
     return () => element.close()
   }, [])
+  const dismiss = useRef(close)
+  dismiss.current = close
+  useLayoutEffect(() => {
+    if (!entry || (phase !== 'arriving' && phase !== 'returning')) return
+    const returning = phase === 'returning'
+    const done = () => returning ? dismiss.current() : setPhase('opening')
+    if (reduced) {
+      done()
+      return
+    }
+    let flight: Animation | undefined
+    let cover: HTMLElement | null | undefined
+    // Let the binder measure the single-page viewport before picking the landing point.
+    const frame = requestAnimationFrame(() => {
+      cover = dialog.current?.querySelector<HTMLElement>('.sp-book .sp-leather')?.parentElement
+      if (!cover || !entry.isConnected || !entry.offsetWidth) return done()
+      const from = entry.getBoundingClientRect()
+      const to = cover.getBoundingClientRect()
+      const angle = getComputedStyle(entry).rotate
+      flight = cover.animate(motion.binder.carryCover(from, to, entry.offsetWidth,
+        !angle || angle === 'none' ? '0deg' : angle), {
+        duration: motion.binder.carry, direction: returning ? 'reverse' : 'normal',
+        fill: 'both', easing: 'cubic-bezier(.29,.05,.24,1)',
+      })
+      flight.onfinish = done
+      cover.style.visibility = 'visible'
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      if (cover) cover.style.visibility = ''
+      if (flight) {
+        flight.onfinish = null
+        flight.cancel()
+      }
+    }
+  }, [entry, phase, reduced])
+
+  function putAway() {
+    if (!entry || reduced) return close()
+    if (phase === 'returning' || phase === 'closing') return
+    if (busy || page === -1 || page === 'back' || !pages.length) {
+      if (!pages.length) toggle(false)
+      go(-1)
+      setPhase('returning')
+    } else setPhase('closing')
+  }
   useLayoutEffect(() => {
     if (detail) dialog.current!.querySelector<HTMLButtonElement>('.detail .close')?.focus()
     else if (origin.current) {
@@ -219,10 +279,10 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
     resize(size)
   }
   return (
-    <dialog
+    <dialog className="album-dialog sp-paper" data-phase={phase} data-travel={!!entry}
       ref={dialog}
       aria-label="卡册"
-      style={{ '--sp-card-ratio': cardGeometry.ratio } as React.CSSProperties}
+      style={{ '--sp-card-ratio': cardGeometry.ratio, '--album-carry': motion.binder.carry + 'ms' } as React.CSSProperties}
       onCancel={(e) => {
         // A platform back gesture may request dismissal of the native dialog.
         // Only the album's close button should exit the collection.
@@ -240,6 +300,7 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
           </h2>
           <button
             className="sp-control filter"
+            disabled={busy}
             aria-label="只看收藏"
             aria-pressed={onlyLiked}
             onClick={() => {
@@ -256,6 +317,7 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
               <button
                 key={size}
                 className="sp-control"
+                disabled={busy}
                 aria-pressed={columns === size}
                 aria-label={size === 3 ? '九宫格' : '四宫格'}
                 onClick={() => changeColumns(size)}
@@ -264,37 +326,42 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
               </button>
             ))}
           </div>
-          <RoundButton className="close" aria-label="关闭卡册" onClick={close}>
+          <RoundButton className="close" aria-label="关闭卡册" onClick={putAway}>
             <X />
           </RoundButton>
         </div>
-        {pages.length ? (
-          <CardBinder
-            key={onlyLiked ? 'favorites' : 'album'}
-            pages={pages}
-            page={
-              typeof page === 'number'
-                ? Math.min(page, pages.length - 1)
-                : pages.length + Number(page === 'back')
-            }
-            onPageChange={(target) =>
-              go(target > pages.length ? 'back' : target === pages.length ? 'inside' : target)
-            }
-            columns={columns}
-            cover={<Bookplate count={owned.length} />}
-            sound={sound}
-            shortcuts={!detail}
-          />
-        ) : (
-          <p className="empty-likes">
-            <Heart />
-            点亮卡牌上的爱心，就能在这里找到它。
-          </p>
-        )}
+        <div className="album-pages" inert={busy}>
+          {pages.length ? (
+            <CardBinder
+              key={onlyLiked ? 'favorites' : 'album'}
+              pages={pages}
+              page={
+                typeof page === 'number'
+                  ? Math.min(page, pages.length - 1)
+                  : pages.length + Number(page === 'back')
+              }
+              coverAction={phase === 'opening' ? 'open' : phase === 'closing' ? 'close' : undefined}
+              onPageChange={target => {
+                go(target > pages.length ? 'back' : target === pages.length ? 'inside' : target)
+                setPhase(phase === 'closing' ? 'returning' : 'reading')
+              }}
+              columns={columns}
+              cover={<Bookplate count={owned.length} />}
+              sound={sound}
+              reduced={reduced}
+              shortcuts={!detail && !busy}
+            />
+          ) : (
+            <p className="empty-likes">
+              <Heart />
+              点亮卡牌上的爱心，就能在这里找到它。
+            </p>
+          )}
+        </div>
       </div>
       {detail && (
         <div
-          className="detail"
+          className="detail sp-night"
           onClick={(e) => {
             if (e.target === e.currentTarget) returnToAlbum()
           }}

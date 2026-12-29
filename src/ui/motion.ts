@@ -10,6 +10,17 @@ export const motion = {
     reset: 260,
     settle: 145,
     zoom: 320,
+    carry: 410,
+    carryCover(from: DOMRect, to: DOMRect, width: number, rotation: string) {
+      const dx = from.left + from.width / 2 - to.left - to.width / 2
+      const dy = from.top + from.height / 2 - to.top - to.height / 2
+      const scale = width / Math.max(1, to.width)
+      return [
+        { transform: `translate(${dx}px, ${dy}px) rotate(${rotation}) scale(${scale})` },
+        { transform: `translate(${dx * .31}px, ${dy * .24 - to.height * .06}px) rotate(-6deg) scale(${.72 + scale * .31})`, offset: .55 },
+        { transform: 'none' },
+      ]
+    },
     enlarge(from: DOMRect, to: DOMRect) {
       const x = from.left + from.width / 2 - to.left - to.width / 2
       const y = from.top + from.height / 2 - to.top - to.height / 2
@@ -31,12 +42,13 @@ export const motion = {
         { transform: `translateX(${-direction * 35}%) rotate(${-direction * 14}deg) scale(.65)`, opacity: 0 },
       ]
     },
-    lift(from: DOMRect, to: DOMRect) {
+    lift(from: DOMRect, to: DOMRect, rotation = 0) {
       const dx = from.left + from.width / 2 - to.left - to.width / 2
       const dy = from.top + from.height / 2 - to.top - to.height / 2
       const angle = dx < 0 ? -1 : 1
       return [
-        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` },
+        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` +
+          (rotation ? ` rotate(${rotation}deg)` : '') },
         { transform: `translate(${dx * .48}px, ${dy * .23}px) scale(.83) rotate(${angle * 9}deg)`, offset: .46 },
         { transform: `translate(0, -2%) scale(1.02) rotate(${-angle * 2}deg)`, offset: .78 },
         { transform: 'none' },

@@ -19,6 +19,21 @@
   --sp-violet-rim: #db92ff;
   --sp-gold: #b1530b;
   --sp-gold-rim: #ffca42;
+  --sp-gem-outline: #1b101f;
+  --sp-gem-metal: #fff2b5;
+  --sp-gem-glint: #fff;
+  --sp-gem-cup: #ef1634;
+  --sp-gem-cup-deep: #bd0328;
+  --sp-gem-cup-light: #ff9080;
+  --sp-gem-wand: #00ba69;
+  --sp-gem-wand-deep: #046644;
+  --sp-gem-wand-light: #8fff9c;
+  --sp-gem-sword: #09091a;
+  --sp-gem-sword-deep: #040414;
+  --sp-gem-sword-light: #666780;
+  --sp-gem-coin: #ffbe00;
+  --sp-gem-coin-deep: #ed8700;
+  --sp-gem-coin-light: #fffd68;
 }
 
 .sp-night {
@@ -67,26 +82,6 @@
   --sp-enamel: #251657;
   --sp-shade: #6a45bc;
 }
-:is(.sp-gem, .sp-trait-frame) [data-trait='圣杯'] {
-  --sp-gem: #ef1634;
-  --sp-gem-deep: #bd0328;
-  --sp-gem-light: #ff9080;
-}
-:is(.sp-gem, .sp-trait-frame) [data-trait='权杖'] {
-  --sp-gem: #00ba69;
-  --sp-gem-deep: #046644;
-  --sp-gem-light: #8fff9c;
-}
-:is(.sp-gem, .sp-trait-frame) [data-trait='长剑'] {
-  --sp-gem: #09091a;
-  --sp-gem-deep: #040414;
-  --sp-gem-light: #666780;
-}
-:is(.sp-gem, .sp-trait-frame) [data-trait='星币'] {
-  --sp-gem: #ffbe00;
-  --sp-gem-deep: #ed8700;
-  --sp-gem-light: #fffd68;
-}
 
 .sp-night {
   --sp-amber: #ffda86;
@@ -103,5 +98,22 @@
   --sp-cut-corner: polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px));
   --sp-brass: linear-gradient(160deg, #fff5b7, #ffca48 35%, #b1530b 62%, #ffe692);
   --sp-obsidian: linear-gradient(180deg, #29283d, #151521);
+  --sp-settle: cubic-bezier(.16,1,.3,1);
+}
+
+.sp-paper {
+  --sp-ink: #163e37;
+  --sp-muted: #57685e;
+  --sp-panel: #fffdf4;
+  --sp-border: #cbc9b5;
+  --sp-focus: #006d63;
+  --sp-edge: inset 0 1px 0 #fff, 0 2px 0 #cec7b4, 0 4px 9px #54381214;
+  --sp-card-shadow: 2px 7px 10px #3c260a3b;
+  --sp-amber: #965116;
+  --sp-glass: #fffdf5f5;
+  --sp-surface: #f2eedf;
+  --sp-line: #c6c7b69c;
+  --sp-quiet: #706e60;
+  --sp-progress: linear-gradient(110deg, #ffcf62, #f7b241);
   --sp-settle: cubic-bezier(.16,1,.3,1);
 }

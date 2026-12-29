@@ -34,8 +34,8 @@ export type TrophyTrack = {
   xp: number[]
 }
 
-const specialKeys = new Set(specials.map(pack => 'special:' + pack.id))
-const maxFoils = Math.max(1, ...specials.map(pack => Math.min(pack.size,
+const specialKeys = new Set(specials.filter(pack => pack.id !== 'orbit').map(pack => 'special:' + pack.id))
+const maxFoils = Math.max(1, ...specials.map(pack => pack.fixedDraw ? 1 : Math.min(pack.size,
   poolFor(pack).filter(c => ranks.indexOf(c.rank) >= ranks.indexOf('SR')).length)))
 
 function count(n: unknown) {
@@ -51,7 +51,9 @@ function validDay(value: unknown) {
 export function cleanStats(input: unknown): TrophyStats {
   const data = input && typeof input === 'object' && !Array.isArray(input)
     ? input as Partial<TrophyStats> : {}
-  const kinds = Array.isArray(data.kinds) ? data.kinds.filter(key => specialKeys.has(key)) : []
+  // Orbit used to be a four-card special. Keep historical records and their paid goals.
+  const kinds = Array.isArray(data.kinds)
+    ? data.kinds.filter(key => key === 'special:orbit' || specialKeys.has(key)) : []
   const lastDay = validDay(data.lastDay)
   const days = lastDay ? count(data.days) : 0
   const hot = count(data.hot)
@@ -59,7 +61,7 @@ export function cleanStats(input: unknown): TrophyStats {
     opened: count(data.opened), drawn: count(data.drawn), repeats: count(data.repeats),
     special: count(data.special), claims: count(data.claims), boxes: count(data.boxes),
     kinds: [...new Set(kinds)], days, bestDays: Math.max(days, count(data.bestDays)),
-    lastDay: days ? lastDay : '', hot: hot <= maxFoils ? hot : 0,
+    lastDay: days ? lastDay : '', hot: hot <= Math.max(4, maxFoils) ? hot : 0,
   }
 }
 
@@ -75,13 +77,14 @@ export function recordPack(
   const owned = new Set(ownedBefore)
   const foils = draw.filter(c => c.rank === 'SR' || c.rank === 'SSR' || c.rank === 'UR')
   const kinds = new Set(stats.kinds)
-  if (special && specialKeys.has(packId)) kinds.add(packId)
+  const isSpecial = special && specialKeys.has(packId)
+  if (isSpecial) kinds.add(packId)
   return {
     ...stats,
     opened: stats.opened + 1,
     drawn: stats.drawn + draw.length,
     repeats: stats.repeats + draw.filter(c => owned.has(c.id)).length,
-    special: stats.special + Number(special),
+    special: stats.special + Number(isSpecial),
     kinds: [...kinds],
     days: gap < 0 ? stats.days : days, lastDay: gap < 0 ? stats.lastDay : lastDay,
     bestDays: Math.max(days, stats.bestDays),
@@ -156,8 +159,8 @@ export function trophyTracks({ owned, likes, stats, level, paidGoals = {} }: Tro
     ...rankTracks,
     track('special', '拆点特别的', '特殊包', '累计打开特殊包', stats.special, [1, 5, 20, 50, 100, 250]),
     track('kinds', '每种都试试', '特殊包', '打开过的特殊包种类', stats.kinds.length,
-      through(specials.length, [2, 4, 6, 8])),
-    track('claims', '市场常客', '成长', '累计从市场领取卡包', stats.claims, [1, 6, 30, 60, 120, 300]),
+      through(specialKeys.size, [2, 4, 6, 8])),
+    track('claims', '商店常客', '成长', '累计从商店领取卡包', stats.claims, [1, 6, 30, 60, 120, 300]),
     track('boxes', '开箱能手', '成长', '累计开启宝箱', stats.boxes, [1, 5, 10, 25, 50, 100]),
     track('level', '资深收藏家', '成长', '收藏家等级', level, [3, 5, 10, 20, 50, 100, 200]),
   ]

@@ -7,7 +7,7 @@ import { awardTrophies, cleanStats, recordPack, trophyTracks, type TrophyInput }
 
 const empty: TrophyInput = { owned: [], likes: [], stats: cleanStats(null), level: 1, earned: {} }
 const all = cards.map(c => c.id)
-const specialKeys = specials.map(pack => 'special:' + pack.id)
+const specialKeys = specials.filter(pack => pack.id !== 'orbit').map(pack => 'special:' + pack.id)
 
 test('stats discard malformed counters, impossible dates and unknown or duplicate special keys', () => {
   for (const invalid of [undefined, true, [], 'bad', 12]) assert.deepEqual(cleanStats(invalid), empty.stats)
@@ -52,10 +52,10 @@ test('special packs count real draws, previously owned cards and single-pack foi
     stats = recordPack(stats, 'special:' + pack.id, true, result, [result[0].id], 123456789)
   }
   assert.equal(stats.opened, specials.length + 1)
-  assert.equal(stats.special, stats.opened)
+  assert.equal(stats.special, specialKeys.length)
   assert.equal(stats.repeats, stats.opened)
   assert.equal(stats.drawn, specials.reduce((sum, pack) => sum + pack.size, specials[0].size))
-  assert.equal(stats.hot, 4)
+  assert.equal(stats.hot, 3)
   assert.deepEqual(stats.kinds, specialKeys)
   assert.equal(stats.claims, 3)
   assert.equal(stats.boxes, 2)
@@ -92,7 +92,7 @@ test('edition, rank and overlapping suit trophies count unique owned prints only
 test('all tracks have attainable, increasing tiers and capped XP, including every current series', () => {
   const stats = cleanStats({
     opened: 2000, drawn: 9000, repeats: 8000, special: 500, claims: 800, boxes: 500,
-    kinds: specialKeys, bestDays: 200, hot: 4,
+    kinds: specialKeys, bestDays: 200, hot: 3,
   })
   const input = { ...empty, owned: all, likes: all, stats, level: 500 }
   const tracks = trophyTracks(input)
@@ -129,4 +129,18 @@ test('unliking never revokes a trophy and a jump pays only the missing tiers onc
   assert.equal(more.xp, 5)
   assert.equal(more.earned.likes, 3)
   assert.equal(removed.earned.likes, 1)
+})
+
+test('orbit is a regular pack and the shop and new special goals are reachable', () => {
+  const tracks = trophyTracks(empty)
+  assert.equal(tracks.find(t => t.id === 'claims')?.name, '商店常客')
+  assert.equal(tracks.find(t => t.id === 'claims')?.description, '累计从商店领取卡包')
+  assert.deepEqual(tracks.find(t => t.id === 'hot')?.steps, [2, 3])
+  assert.equal(tracks.find(t => t.id === 'kinds')?.steps.at(-1), specialKeys.length)
+  const stats = cleanStats({ hot: 4, kinds: ['special:orbit'], special: 1 })
+  assert.equal(stats.hot, 4)
+  assert.deepEqual(stats.kinds, ['special:orbit'])
+  const old = trophyTracks({ ...empty, stats, paidGoals: { hot: [2, 3, 4], kinds: [2, 4, 6, 8, 9] } })
+  assert.deepEqual(old.find(t => t.id === 'hot')?.steps, [2, 3, 4])
+  assert.deepEqual(old.find(t => t.id === 'kinds')?.steps, [2, 4, 6, 8, 9, specialKeys.length])
 })
