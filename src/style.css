@@ -1,3 +1,4 @@
+@import './desk.css';
 :root {
   font-family: var(--sp-font);
   color: var(--sp-ink);
@@ -16,7 +17,7 @@ p {
   margin: 0;
 }
 body {
-  background: #040407;
+  background: #f7f3e6;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -32,7 +33,7 @@ main {
   height: 100dvh;
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   display: grid;
   place-items: center;
   user-select: none;

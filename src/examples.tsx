@@ -2,7 +2,11 @@ import { ProfileFace } from './ProfileFace'
 import { printedCard } from './editions'
 import { ProfileGallery } from './ProfileGallery'
 import { Catalog, CoverGallery } from './EditionGallery'
-import { packPrints } from './Pack'
+import { packPrints, printFor } from './Pack'
+import { PackShelf, Print, packShelves } from './PackShelf'
+import { specialById, type SpecialPack } from './packCatalog'
+import { coverTraits } from './art/special'
+import { Album, Bookplate, DeskAlbum } from './Deck'
 import { sky } from './art/scenery'
 import { PortraitArtwork, PortraitStudy } from './PortraitStudy'
 import { deal, rarities, suits, type FrameChoice, type PreviewCard } from './previewCards'
@@ -14,6 +18,7 @@ import {
   LibraryBig,
   Layers3,
   PackageOpen,
+  Store,
   RotateCcw,
   X,
   Sparkles,
@@ -73,8 +78,9 @@ const sections = [
   {
     name: '撕包',
     icon: PackageOpen,
-    info: '点按顶部封条或向右撕开。选择金色星爆后撕开整包，或用半开预览观察粒子。',
+    info: '点桌边包堆换款，或打开卡包盒按分类挑选。50 款示例用编号区分重复包装。点封条或向右撕开。',
   },
+  { name: '货架', icon: Store, info: '包装下方展示同款卡面宝石。点包装可试撕，不消耗游戏库存。' },
   { name: '揭牌', icon: Blend, info: '选择渐显、翻面或闪卡，随机揭开一张角色卡。再次点按可以换一张。' },
   {
     name: '卡册',
@@ -256,23 +262,72 @@ const effects = [
   ['金色星爆', fountains.gold],
 ] as const
 
-function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => void; initial: number }) {
-  const prints = useMemo(() => packPrints().map((print, i) => ({ ...print, quantity: i ? i : Infinity })), [])
-  const [selected, choose] = useState(initial)
+// Keep the two gem shelves together in the artwork library for comparison.
+const comparisonShelves = [...packShelves].sort((a, b) =>
+  Number(b.items.some(pack => coverTraits(pack).length)) - Number(a.items.some(pack => coverTraits(pack).length)))
+
+function ShelfDemo({ tear }: { tear: (pack: SpecialPack) => void }) {
+  return (
+    <section className="market-page shelf-demo" aria-label="卡包货架">
+      <div className="storefront">
+        <div className="store-name"><Store aria-hidden /><h2>卡包货架</h2></div>
+        <p>点包装试撕</p>
+      </div>
+      <PackShelf shelves={comparisonShelves} renderItem={pack => (
+        <button type="button" key={pack.id} className="sp-control display-pack"
+          aria-label={'试撕' + pack.name} onClick={() => tear(pack)}>
+          <span className="item-art"><Print pack={pack} /></span>
+          <span className="shelf-ticket">
+            <strong>{pack.name}</strong>
+            <span className="specimen-plate">
+              {coverTraits(pack).map(trait => <TraitGem key={trait} trait={trait} />)}
+              {pack.size} 张
+            </span>
+          </span>
+        </button>
+      )} />
+    </section>
+  )
+}
+
+function boxSamples() {
+  const stock = packShelves.flatMap(({ name, items }) => items.map(pack => ({ ...printFor(pack), group: name })))
+  return Array.from({ length: 50 }, (_, i) => {
+    const print = stock[i % stock.length]
+    return { ...print, id: 'sample-' + i, label: String(i + 1).padStart(2, '0') + ' · ' + print.label, quantity: (i + 12) % 50 + 1 }
+  })
+}
+
+function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => void; initial: number | SpecialPack | 'box' }) {
+  const [many, setMany] = useState(initial === 'box')
+  const prints = useMemo(() => {
+    if (many) return boxSamples()
+    const first = initial === 'box' ? 0 : initial
+    const items = typeof first === 'number' ? packPrints()
+      : packShelves.find(row => row.items.includes(first))!.items.map(printFor)
+    const start = typeof first === 'number' ? first : items.findIndex(p => p.id === first.id)
+    const choices = items.map((print, i) => ({ ...print, quantity: i + 2 }))
+    return [...choices.slice(start), ...choices.slice(0, start)]
+  }, [initial, many])
+  const [selected, choose] = useState(0)
   const [effect, setEffect] = useState<number | null>(null)
   const active = effect ?? effects.findIndex(([, style]) => style === prints[selected].effect)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [round, restart] = useState(0)
+  const [album, showAlbum] = useState<HTMLElement | null>(null)
+  const [likes, setLikes] = useState<number[]>([])
   return (
     <div className="specimen tear-demo">
       <PackOpener
+        piles
         key={round}
         prints={effect === null ? prints : prints.map((print, i) =>
           i === selected ? { ...print, effect: effects[active][1] } : print,
         )}
         selected={selected}
-        caption={<strong>{prints[selected].label}</strong>}
+        caption={preview ? <span>撕口保持在 55%</span> :
+          <strong>{prints[selected].label}　共 {prints[selected].quantity} 包</strong>}
         onSelect={(i) => {
           choose(i)
           setEffect(null)
@@ -280,7 +335,7 @@ function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => v
         reduced={reduced}
         goldBurst={effects[active][1] === fountains.gold}
         previewProgress={preview ? 0.55 : undefined}
-        hint={preview ? '撕口保持在 55%' : '点按顶部封条或向右撕开'}
+        hint={preview ? '' : '点按顶部封条或向右撕开'}
         onStart={() => setBusy(true)}
         onOpen={() => {
           setBusy(false)
@@ -288,7 +343,18 @@ function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => v
           opened()
         }}
       />
+      <DeskAlbum away={!!album} disabled={busy} open={showAlbum} />
+      {album && <Album entry={album} reduced={reduced} close={() => showAlbum(null)}
+        owned={[1, 4, 7, 12, 14, 25, 38, 50]} likes={likes}
+        like={id => setLikes(ids => ids.includes(id) ? ids.filter(n => n !== id) : [...ids, id])} />}
       <div className="variants">
+        <button type="button" className="sp-control sp-pill" disabled={busy} aria-pressed={many}
+          onClick={() => {
+            setMany(!many)
+            choose(0)
+            setEffect(null)
+            restart(n => n + 1)
+          }}>50 款</button>
         <select
           className="sp-control sp-pill"
           aria-label="粒子样式"
@@ -323,6 +389,7 @@ function BinderDemo({ reduced }: PreviewProps) {
     if (detail) dialog.current?.showModal()
   }, [detail])
   const [page, go] = useState(-1)
+  const [closing, fold] = useState(false)
   const [pages] = useState(() => {
     const cards = deal(20)
     return Array.from({ length: 5 }, (_, i) =>
@@ -346,11 +413,14 @@ function BinderDemo({ reduced }: PreviewProps) {
         pages={pages}
         columns={2}
         page={page}
-        onPageChange={go}
+        coverAction={closing ? 'close' : undefined}
+        onPageChange={next => { go(next); fold(false) }}
         reduced={reduced}
-        cover={null}
-        shortcuts={!detail}
+        cover={<Bookplate count={pages.flat().length} />}
+        shortcuts={!detail && !closing}
       />
+      {page >= 0 && <button className="sp-control sp-pill binder-fold" disabled={closing}
+        onClick={() => fold(true)}>合上卡册</button>}
       <dialog
         ref={dialog}
         className="sample-detail"
@@ -435,7 +505,7 @@ function FrameOptions({
   )
 }
 
-const links = ['#covers', '#catalog', '#profiles', '#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
+const links = ['#covers', '#catalog', '#profiles', '#stack', '#pack', '#shelf', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
 function currentPage() {
   if (document.documentElement.hasAttribute('data-profile-library')) return links.indexOf('#profiles')
   const hash = window.location.hash
@@ -448,8 +518,13 @@ export function Gallery() {
   const [frame, setFrame] = useState(initialFrame)
   const [fitting, setFitting] = useState(initialFrame)
   const active = links[page]
-  const [series, selectSeries] = useState<number>()
-  const night = ['#pack', '#covers', '#catalog', '#profiles', '#binder', '#stack'].includes(active)
+  const [selection, select] = useState<number | SpecialPack | 'box' | undefined>(() => {
+    if (active !== '#pack') return
+    const query = new URLSearchParams(window.location.search)
+    return query.get('view') === 'box' ? 'box' : specialById(query.get('pack') ?? '')
+  })
+  const night = ['#covers', '#catalog', '#profiles', '#stack'].includes(active)
+  const paper = active === '#pack' || active === '#binder' || active === '#shelf'
   const [version, reset] = useState(0)
   const [event, report] = useState('')
   const [simple, toggle] = useState(false)
@@ -466,14 +541,15 @@ export function Gallery() {
     reset((n) => n + 1)
     report('')
   }
-  function choose(i: number, index?: number) {
-    selectSeries(index)
+  function choose(i: number, index?: number | SpecialPack) {
+    select(index)
     window.location.replace(links[i])
     setPage(i)
     replay()
   }
   return (
     <div className="gallery" style={{ '--sp-card-ratio': cardGeometry.ratio } as React.CSSProperties}>
+      {paper && <div className="sp-tablecloth" aria-hidden />}
       <aside>
         <h1>
           <Component />
@@ -512,7 +588,7 @@ export function Gallery() {
           </RoundButton>
         </div>
       </aside>
-      <main key={page + '-' + version} className={night ? 'stage sp-night' : 'stage'} data-reduced={reduced}>
+      <main key={page + '-' + version} className={night ? 'stage sp-night' : paper ? 'stage sp-paper' : 'stage'} data-reduced={reduced}>
         {night && <NightSky draw={sky} reduced={reduced} />}
         {active === '#covers' && (
           <CoverGallery
@@ -521,9 +597,10 @@ export function Gallery() {
           />
         )}
         {active === '#profiles' && <ProfileGallery reduced={reduced} />}
-        {active === '#catalog' && <Catalog initial={series} reduced={reduced} />}
+        {active === '#catalog' && <Catalog initial={typeof selection === 'number' ? selection : undefined} reduced={reduced} />}
+        {active === '#shelf' && <ShelfDemo tear={pack => choose(links.indexOf('#pack'), pack)} />}
         {active === '#stack' && <StackDemo reduced={reduced} report={report} replay={replay} />}
-        {active === '#pack' && <TearDemo initial={series ?? 0} reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
+        {active === '#pack' && <TearDemo initial={selection ?? 0} reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}
         {active === '#reveal' && <RevealDemo reduced={reduced} />}
         {active === '#binder' && <BinderDemo reduced={reduced} />}
         {active === '#controls' && <ControlDemo reduced={reduced} />}

@@ -5,13 +5,25 @@ export const ranks = ['N', 'R', 'SR', 'SSR', 'UR'] as const satisfies readonly F
 export type Rank = (typeof ranks)[number]
 
 type Series = (typeof portraitSeries)[number]
-type Entry = [id: number, name: string, rank: Rank, traits: FrameTraits, story: string]
+type Entry = [id: number, name: string, rank: Rank, traits: FrameTraits, story: string, tags?: readonly string[]]
+export type PackRelease = { unlockLevel: number; launchId?: string }
 type Edition = {
   english: string
+  offer?: { name: string; standard: PackRelease; premium?: PackRelease }
   type: string
   tones: string[]
   fur: string[]
   roster: Entry[]
+}
+
+// IDs track a release even if its level changes. New releases at the same level can use their own IDs.
+const seriesA = {
+  standard: { unlockLevel: 5, launchId: 'series-a' },
+  premium: { unlockLevel: 15, launchId: 'premium-series-a' },
+}
+const seriesB = {
+  standard: { unlockLevel: 6, launchId: 'series-b' },
+  premium: { unlockLevel: 16, launchId: 'premium-series-b' },
 }
 
 // Printed numbers are permanent collection IDs. Match by full name within the
@@ -19,6 +31,11 @@ type Edition = {
 const editions: Record<Series['id'], Edition> = {
   cyberpunk: {
     english: 'CYBERPUNK 2077',
+    offer: {
+      name: '赛博朋克',
+      standard: { unlockLevel: 7, launchId: 'series-c' },
+      premium: { unlockLevel: 17, launchId: 'premium-series-c' },
+    },
     type: '星',
     tones: ['#161025', '#bc7613', '#fff515', '#f8532a', '#22eaff'],
     fur: ['#ffb647', '#ed7540'],
@@ -39,6 +56,7 @@ const editions: Record<Series['id'], Edition> = {
   },
   marvel: {
     english: 'MARVEL COMICS',
+    offer: { name: '漫威', ...seriesA },
     type: '花',
     tones: ['#8c183e', '#df3249', '#fa7964', '#ffdac2', '#ffe977'],
     fur: ['#ffadac', '#ee7794'],
@@ -59,6 +77,7 @@ const editions: Record<Series['id'], Edition> = {
   },
   onepiece: {
     english: 'ONE PIECE',
+    offer: { name: '海贼王', ...seriesB },
     type: '水',
     tones: ['#083782', '#0083c6', '#28cfc4', '#b0ffdd', '#fff2b0'],
     fur: ['#64cff2', '#4484d8'],
@@ -80,6 +99,7 @@ const editions: Record<Series['id'], Edition> = {
   },
   naruto: {
     english: 'NARUTO',
+    offer: { name: '火影忍者', ...seriesB },
     type: '日',
     tones: ['#9d272e', '#ee6635', '#ffac4d', '#ffe19d', '#ffedab'],
     fur: ['#ffbf45', '#e08337'],
@@ -100,6 +120,7 @@ const editions: Record<Series['id'], Edition> = {
   },
   jojo: {
     english: 'JOJO\'S BIZARRE ADVENTURE',
+    offer: { name: 'JOJO', ...seriesA },
     type: '月',
     tones: ['#16114e', '#392381', '#8744cd', '#fd9eff', '#accfff'],
     fur: ['#a395ef', '#6953ba'],
@@ -127,8 +148,8 @@ export const packs = portraitSeries.map(({ id, label, cards: art }) => {
     if (!match) throw new Error(label + '缺少已采纳卡面 ' + name)
     return match
   }
-  const entries = roster.map(([id, name, rank, traits, story]) => ({
-    id, serial: String(id).padStart(3, '0'), name, rank, traits, story, portrait: portrait(name),
+  const entries = roster.map(([id, name, rank, traits, story, tags]) => ({
+    id, serial: String(id).padStart(3, '0'), name, rank, traits, story, ...(tags && { tags }), portrait: portrait(name),
   }))
   return { ...print, id, name: label, entries }
 })

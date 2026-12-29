@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { JSDOM } from 'jsdom'
-import { TraitFrame } from '../src/ui'
+import { TraitFrame, TraitGem } from '../src/ui'
 
 const rarities = ['N', 'R', 'SR', 'SSR', 'UR'] as const
 const traits = ['圣杯', '权杖', '长剑', '星币'] as const
@@ -45,6 +45,29 @@ test('each trait renders one gem and appears after the rarity in the label', () 
     const text = label(root)
     assert.ok(text.includes(trait))
     assert.ok(text.indexOf('SR') < text.indexOf(trait))
+  }
+})
+
+test('standalone gems preserve the six layers of the card inlay with a gold rim', () => {
+  for (const trait of traits) {
+    const icon = render(<TraitGem trait={trait} />)
+    const card = render(<TraitFrame rarity="SR" traits={[trait]} />)
+    assert.equal(icon.getAttribute('viewBox'), '-2 -2 28 28')
+    const gem = icon.querySelector('[data-trait]')!
+    const inlay = card.querySelector('[data-trait]')!
+    const paths = gem.querySelectorAll('path')
+    assert.equal(paths.length, 6)
+    assert.equal(gem.getAttribute('stroke-linejoin'), 'round')
+    assert.equal(paths[0].getAttribute('stroke-width'), '4.5')
+    assert.equal(paths[1].getAttribute('stroke-width'), '2.6')
+    assert.equal(paths[1].getAttribute('stroke'), 'var(--sp-gem-metal)')
+    assert.equal(paths[2].getAttribute('transform'), 'translate(0 -0.6)')
+    assert.equal(paths[4].getAttribute('transform'), 'translate(0 2)')
+    assert.equal(paths[4].getAttribute('opacity'), '0.72')
+    const rim = inlay.querySelectorAll('path')[1]
+    assert.equal(rim.getAttribute('stroke'), 'url(#' + card.querySelector('linearGradient')!.id + ')')
+    rim.setAttribute('stroke', paths[1].getAttribute('stroke')!)
+    assert.equal(inlay.outerHTML, gem.outerHTML)
   }
 })
 

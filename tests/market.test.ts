@@ -2,15 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cards, packs, ranks } from '../src/game.ts'
 import {
-  chestDrop, chestTierOdds, claimOffer, drawSpecial, inRotation, nextMilestone, packOdds, poolFor,
+  chestDrop, chestOdds, chestTierOdds, claimOffer, drawSpecial, inRotation, nextMilestone, packOdds, poolFor,
   shelfAt, shelfDuration, specialById, specialRankMultipliers, specials, type SpecialPack,
 } from '../src/market.ts'
 
-test('all nine specials draw across series and respect their printed restrictions', () => {
+test('the nine original pack IDs draw across series and respect their current restrictions', () => {
   const launch = [
     ['sword', 'blue', 3], ['cup', 'blue', 3], ['coin', 'blue', 3], ['wand', 'blue', 3],
     ['stars', 'blue', 3], ['dual', 'violet', 3], ['comet', 'violet', 2],
-    ['orbit', 'violet', 4], ['crown', 'gold', 1],
+    ['orbit', 'blue', 5], ['crown', 'gold', 1],
   ] as const
   assert.equal(specialById('missing'), undefined)
   assert.equal(new Set(specials.map(p => p.id)).size, specials.length)
@@ -21,7 +21,7 @@ test('all nine specials draw across series and respect their printed restriction
     assert.equal(pack.tier, tier)
     const pool = poolFor(pack)
     assert.deepEqual(new Set(pool.map(c => c.pack)), new Set(packs))
-    const floor = pack.id === 'crown' ? 'SSR' : pack.id === 'comet' ? 'SR' : 'R'
+    const floor = pack.id === 'orbit' ? 'N' : pack.id === 'crown' ? 'SSR' : pack.id === 'comet' ? 'SR' : 'R'
     const suit = suits[pack.id]
     assert.deepEqual(pool, cards.filter(c =>
       ranks.indexOf(c.rank) >= ranks.indexOf(floor) &&
@@ -69,7 +69,7 @@ test('rank boosts stop at level 100 and apply before normalization', () => {
 })
 
 test('first-card odds match each roll interval and every card has an equal slice within its rank', () => {
-  for (const pack of specials) {
+  for (const pack of specials.filter(p => !p.fixedDraw)) {
     for (const level of [1, 47, 100]) {
       const odds = packOdds(pack, level)
       let start = 0
@@ -98,43 +98,43 @@ test('first-card odds match each roll interval and every card has an equal slice
 test('shelf slots are stable ten-minute windows with six distinct, non-gold packs', () => {
   assert.equal(shelfDuration, 600000)
   const seen = new Set<string>()
-  for (let slot = 0; slot < 20; slot++) {
+  for (let slot = 0; slot < 100; slot++) {
     const now: number = slot * shelfDuration
-    const shelf = shelfAt(null, now, 812)
+    const shelf = shelfAt(null, now, 812, 100)
     assert.equal(shelf.slot, slot)
     assert.equal(shelf.offers.length, 6)
     assert.equal(new Set(shelf.offers).size, 6)
-    assert.deepEqual(shelfAt(null, now + shelfDuration - 1, 812), shelf)
+    assert.deepEqual(shelfAt(null, now + shelfDuration - 1, 812, 100), shelf)
     for (const id of shelf.offers) seen.add(id)
   }
   assert.deepEqual(seen, new Set(specials.filter(p => inRotation(p, 'market')).map(p => p.id)))
-  assert.notDeepEqual(shelfAt(null, 0, 1).offers, shelfAt(null, 0, 2).offers)
+  assert.notDeepEqual(shelfAt(null, 0, 1, 100).offers, shelfAt(null, 0, 2, 100).offers)
 })
 
 test('claims are immutable, once per index, and reject stale slots and clock rollback', () => {
   const now = shelfDuration * 15
-  const shelf = shelfAt(null, now, 25)
+  const shelf = shelfAt(null, now, 25, 100)
   let current = shelf
   for (const index of shelf.offers.keys()) {
-    const claimed = claimOffer(current, shelf.slot, index, now)
+    const claimed = claimOffer(current, shelf.slot, index, now, 100)
     assert.notEqual(claimed, current)
-    assert.equal(claimOffer(claimed, shelf.slot, index, now), claimed)
+    assert.equal(claimOffer(claimed, shelf.slot, index, now, 100), claimed)
     current = claimed
   }
   assert.deepEqual(current.claimed, [0, 1, 2, 3, 4, 5])
   assert.deepEqual(shelf.claimed, [])
-  assert.equal(shelfAt(current, now - 1, 25), current)
-  assert.equal(shelfAt(current, now + shelfDuration - 1, 25), current)
-  assert.equal(claimOffer(shelf, shelf.slot, 0, now - 1), shelf)
+  assert.equal(shelfAt(current, now - 1, 25, 100), current)
+  assert.equal(shelfAt(current, now + shelfDuration - 1, 25, 100), current)
+  assert.equal(claimOffer(shelf, shelf.slot, 0, now - 1, 100), shelf)
   const later = now + shelfDuration
-  const renewed = shelfAt(current, later, 25)
-  assert.deepEqual(renewed, shelfAt(null, later, 25))
-  assert.equal(claimOffer(shelf, shelf.slot, 0, later), shelf)
-  assert.equal(claimOffer(renewed, shelf.slot, 0, later), renewed)
-  for (const i of [-1, 0.5, NaN, 6]) assert.equal(claimOffer(shelf, shelf.slot, i, now), shelf)
+  const renewed = shelfAt(current, later, 25, 100)
+  assert.deepEqual(renewed, shelfAt(null, later, 25, 100))
+  assert.equal(claimOffer(shelf, shelf.slot, 0, later, 100), shelf)
+  assert.equal(claimOffer(renewed, shelf.slot, 0, later, 100), renewed)
+  for (const i of [-1, 0.5, NaN, 6]) assert.equal(claimOffer(shelf, shelf.slot, i, now, 100), shelf)
   for (const id of ['crown', 'missing']) {
     const invalid = { ...shelf, offers: [id, ...shelf.offers.slice(1)] }
-    assert.equal(claimOffer(invalid, invalid.slot, 0, now), invalid)
+    assert.equal(claimOffer(invalid, invalid.slot, 0, now, 100), invalid)
   }
 })
 
@@ -147,7 +147,7 @@ test('chests draw a tier first and choose uniformly among its packs', () => {
     const choices = specials.filter(p => p.tier === tier && inRotation(p, 'chest'))
     for (const [i, expected] of choices.entries()) {
       const rolls = [roll, (i + 0.5) / choices.length]
-      assert.equal(chestDrop(() => rolls.shift()!), expected)
+      assert.equal(chestDrop(100, () => rolls.shift()!), expected)
     }
   }
 })
@@ -161,10 +161,106 @@ test('milestone intervals change after claiming levels 100, 300 and 600', () => 
 
 test('a themed pack can opt into only one reward source regardless of its visual tier', () => {
   const event: SpecialPack = {
-    ...specials[0], id: 'festival', name: '节庆包', sources: ['chest'],
+    ...specialById('stars')!, id: 'festival', name: '节庆包', sources: ['chest'],
     series: ['onepiece', 'naruto'], traits: undefined, cardIds: [25, 38, 31],
   }
   assert.equal(inRotation(event, 'market'), false)
   assert.equal(inRotation(event, 'chest'), true)
   assert.deepEqual(new Set(drawSpecial(event, 19).map(c => c.id)), new Set(event.cardIds))
+})
+
+test('all standard series use the same fixed rules as orbit and match their own roster', () => {
+  const fixed = specials.filter(pack => pack.fixedDraw)
+  assert.deepEqual(new Set(fixed.map(pack => pack.id)),
+    new Set(['orbit', ...packs.filter(pack => pack.offer).map(pack => pack.id)]))
+  for (const pack of fixed) {
+    assert.equal(pack.size, 5)
+    assert.deepEqual(poolFor(pack), pack.id === 'orbit' ? cards : cards.filter(c => c.pack.id === pack.id))
+    if (pack.id !== 'orbit') {
+      assert.equal(pack.category, 'series')
+      assert.deepEqual(pack.series, [pack.id])
+    }
+    assert.deepEqual(packOdds(pack, 1), { N: 0.625, R: 0.375 })
+    assert.deepEqual(packOdds(pack, 100), packOdds(pack, 1))
+    for (const [roll, foil] of [[0, 'SR'], [0.7, 'SSR'], [0.95, 'UR']] as const) {
+      const draw = drawSpecial(pack, 1, () => roll)
+      assert.deepEqual(draw, drawSpecial(pack, 100, () => roll))
+      assert.equal(draw[4].rank, foil)
+      assert.equal(new Set(draw).size, 5)
+      assert.equal(draw.filter(c => c.rank === 'N').length, roll < 0.5 ? 3 : 2)
+      assert.equal(draw.filter(c => c.rank === 'R').length, roll < 0.5 ? 1 : 2)
+    }
+  }
+})
+
+test('premium editions restrict both cards to their specific suit or series and SR or better', () => {
+  const premium = specials.filter(pack => pack.category === 'premium')
+  assert.deepEqual(new Set(premium.filter(p => p.series).map(p => p.id)),
+    new Set(packs.filter(p => p.offer?.premium).map(p => 'premium-' + p.id)))
+  assert.deepEqual(new Set(premium.filter(p => p.traits).map(p => p.id)),
+    new Set(specials.filter(p => p.category === 'suit' && p.traits).map(p => 'premium-' + p.id)))
+  for (const pack of premium) {
+    assert.equal(pack.size, 2)
+    assert.ok(pack.name.startsWith('高阶'))
+    assert.notEqual(!!pack.series, !!pack.traits)
+    const pool = poolFor(pack)
+    assert.deepEqual(pool, cards.filter(c => !['N', 'R'].includes(c.rank) &&
+      (pack.series ? c.pack.id === pack.series[0] : c.traits.some(t => t === pack.traits![0]))))
+    assert.ok(pool.length >= 2)
+    for (const source of ['market', 'chest'] as const) {
+      assert.equal(inRotation(pack, source, pack.unlockLevel - 1), false)
+      assert.equal(inRotation(pack, source, pack.unlockLevel), true)
+      assert.equal(inRotation({ ...pack, cardIds: [pool[0].id] }, source, 100), false)
+    }
+    for (const roll of [0, 0.333, 0.64, 0.999]) {
+      const pair = drawSpecial(pack, 100, () => roll)
+      assert.equal(new Set(pair).size, 2)
+      assert.ok(pair.every(c => pool.includes(c)))
+    }
+  }
+  const noFoil = { ...specialById('orbit')!, cardIds: cards.filter(c => c.rank !== 'UR').map(c => c.id) }
+  assert.equal(inRotation(noFoil, 'market', 100), false)
+  assert.deepEqual(drawSpecial(noFoil, 100), [])
+})
+
+test('each level unlocks its own offers and keeps the current six slots until the next round', () => {
+  assert.deepEqual(shelfAt(null, 0, 1, 1).offers, [])
+  for (let level = 2; level <= 20; level++) {
+    const eligible = specials.filter(pack => inRotation(pack, 'market', level))
+    for (let seed = 1; seed < 21; seed++) {
+      const shelf = shelfAt(null, 0, seed, level)
+      assert.equal(shelf.offers.length, 6)
+      assert.equal(new Set(shelf.offers).size, Math.min(6, eligible.length))
+      const ids = shelf.offers.filter(id => id !== 'orbit')
+      assert.equal(ids.length, new Set(ids).size)
+      assert.ok(shelf.offers.includes('orbit'))
+      assert.ok(shelf.offers.every(id => eligible.some(pack => pack.id === id)))
+      const rows = new Set(eligible.filter(pack => pack.id !== 'orbit').map(pack => pack.shelfId))
+      assert.equal(new Set(ids.map(id => specialById(id)?.shelfId)).size, Math.min(rows.size, 5))
+      assert.equal(shelfAt(shelf, shelfDuration - 1, seed, level + 1), shelf)
+    }
+  }
+  const old = shelfAt(null, 0, 123, 2)
+  const locked = { ...old, offers: ['marvel', ...old.offers.slice(1)] }
+  assert.equal(claimOffer(locked, 0, 0, 0, 4), locked)
+  assert.equal(claimOffer(old, 0, 0, 0, 1), old)
+})
+
+test('chest tiers renormalize only over unlocked pools, with uniform picks inside each tier', () => {
+  for (let level = 1; level <= 18; level++) {
+    const expected = level < 8 ? { blue: 1, violet: 0, gold: 0 } : level < 10
+      ? { blue: 0.75 / 0.98, violet: 0.23 / 0.98, gold: 0 } : chestTierOdds
+    assert.deepEqual(chestOdds(level), expected)
+    let edge = 0
+    for (const tier of ['blue', 'violet', 'gold'] as const) {
+      const choices = specials.filter(pack => pack.tier === tier && inRotation(pack, 'chest', level))
+      assert.equal(choices.length === 0, expected[tier] === 0)
+      for (const [i, choice] of choices.entries()) {
+        const values = [edge + expected[tier] / 2, (i + 0.5) / choices.length]
+        assert.equal(chestDrop(level, () => values.shift()!), choice)
+      }
+      edge += expected[tier]
+    }
+    assert.ok(chestDrop(level, () => 0.9999999).unlockLevel <= level)
+  }
 })

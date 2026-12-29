@@ -1,0 +1,4 @@
+interface:
+  display_name: "运行组件库"
+  short_description: "直达卡册、货架、撕包等动效，提供电脑和同一 Wi-Fi 手机入口"
+  default_prompt: "使用 $paws-ui 打开组件库的卡册，给我电脑和手机入口。"

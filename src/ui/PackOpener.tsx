@@ -7,12 +7,15 @@ import {
   type ReactNode,
   type PointerEvent,
 } from 'react'
-import { ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react'
 import { paintPack, clamp, packGeometry, type PrintSource } from './tear'
 import { ParticleFountain, paintFountain, sprayBounds, type FountainStyle } from './fountain'
 import { shouldTear } from './gestures'
 import { RoundButton } from './Controls'
+import { Thumbnail } from './PackThumbnail'
+import { PackBox } from './PackBox'
 import { useReducedMotion, motion, type MotionOptions } from './motion'
+import { stackPose } from './stackPose'
 
 const { width: W, height: H, seam } = packGeometry
 const timing = motion.pack
@@ -24,6 +27,10 @@ const packVars = {
 export type PackPrint = {
   id: string | number
   label: string
+  /** Optional divider label for the tabletop box. */
+  group?: string
+  /** Lower values put a pack closer to hand without reordering the box. */
+  tableOrder?: number
   front: PrintSource
   back?: PrintSource
   effect?: FountainStyle
@@ -37,6 +44,8 @@ export type PackOpenerProps = MotionOptions & {
   onSelect?: (index: number) => void
   onOpen: (print: PackPrint) => void
   onStart?: () => void
+  /** Lay spare packs on either side. Each finite quantity includes the centre pack. */
+  piles?: boolean
   hint?: string
   /** Optional host content between the wrapper and the selection strip. */
   caption?: ReactNode
@@ -65,14 +74,42 @@ function Orbit() {
   )
 }
 
-function Thumbnail({ print }: { print: PackPrint }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useLayoutEffect(() => {
-    const ctx = ref.current!.getContext('2d')!
-    ctx.clearRect(0, 0, W / 2, H / 2)
-    ctx.drawImage(print.front, 0, 0, W / 2, H / 2)
-  }, [print.front])
-  return <canvas width={W / 2} height={H / 2} ref={ref} aria-hidden />
+function Pile({ print, index, selected, disabled, change }: {
+  print: PackPrint
+  index: number
+  selected: boolean
+  disabled: boolean
+  change: (index: number) => void
+}) {
+  const [seed] = useState(Math.random)
+  const count = (print.quantity ?? 1) - Number(selected)
+  const layers = Math.min(4, count)
+  const { x, y, angle } = stackPose(0, seed)
+  // Keep the empty footprint while its last wrapper is on the table. Other
+  // piles stay put and the wrapper can return to exactly where it was lifted.
+  return (
+    <div className="sp-pile-slot" style={{ translate: `${x * 2}% ${y * 3}%` }}>
+      {count > 0 && (
+        <button type="button" className="sp-control sp-pile" data-pile={index} data-angle={angle}
+          aria-label={print.label} aria-pressed={selected} title={print.label}
+          aria-description={print.quantity === undefined ? undefined :
+            count === Infinity ? '不限次数' : '剩余 ' + count + ' 包'}
+          disabled={disabled || selected} onClick={() => change(index)}>
+          {Array.from({ length: layers }, (_, i) => {
+            const depth = layers - 1 - i + Number(selected)
+            const pose = stackPose(depth, seed)
+            const transform = depth
+              ? `translate(${pose.x + depth * 1.4}%, ${pose.y + depth * 1.6}%) rotate(${pose.angle}deg)`
+              : `rotate(${angle}deg)`
+            return <Thumbnail key={depth} print={print} transform={transform} />
+          })}
+          {print.quantity !== undefined && (
+            <small className="sp-stock" aria-hidden>{count === Infinity ? '∞' : '×' + count}</small>
+          )}
+        </button>
+      )}
+    </div>
+  )
 }
 
 type Drag = {
@@ -88,14 +125,14 @@ type Drag = {
   speed: number
 }
 
-type Handoff = { from: DOMRect; front: PrintSource; pose: string }
+type Handoff = { from: DOMRect; front: PrintSource; pose: string; pile?: { angle: number; previous: number } }
 
 export function PackOpener(props: PackOpenerProps) {
   const print = props.prints[props.selected ?? 0]
   const source = useRef<Handoff | null>(null)
-  return print ? (
+  return print && (!props.piles || (print.quantity ?? 1) > 0) ? (
     <Opening
-      key={props.previewProgress === undefined ? print.id : 'preview-' + print.id}
+      key={(props.previewProgress === undefined ? '' : 'preview-') + (props.piles ? 'table' : print.id)}
       {...props}
       print={print}
       source={source}
@@ -145,6 +182,7 @@ function Spray({ flow, effect }: { flow: { current: Flow }; effect?: FountainSty
 
 function Opening({
   prints,
+  piles = false,
   selected = 0,
   onSelect,
   source,
@@ -160,11 +198,17 @@ function Opening({
   previewProgress,
 }: PackOpenerProps & { print: PackPrint; source: { current: Handoff | null } }) {
   const reduced = useReducedMotion(force)
-  const canChoose = prints.length > 1 && !!onSelect
+  const canChoose = !!onSelect && prints.some((p, i) => i !== selected && (!piles || (p.quantity ?? 1) > 0))
+  const showPiles = piles && (canChoose || (print.quantity ?? 1) > 1)
+  const stocked = showPiles ? prints.flatMap((p, i) => (p.quantity ?? 1) > 0 ? [i] : []) : []
+  // The box occupies the lower right spot. Its index always includes the entire table.
+  const boxed = stocked.length > 4
+  const order = (i: number) => prints[i].tableOrder ?? Number.MAX_SAFE_INTEGER
+  const nearby = boxed ? stocked.sort((a, b) => order(a) - order(b)).slice(0, 3) : stocked
   const picker = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const tray = picker.current
-    if (!tray) return
+    if (!tray || piles) return
     const button = tray.children[selected] as HTMLElement
     function center() {
       if (!tray || tray.scrollWidth <= tray.clientWidth) return
@@ -179,7 +223,7 @@ function Opening({
     }
     window.addEventListener('resize', center)
     return () => window.removeEventListener('resize', center)
-  }, [selected, prints.length, canChoose])
+  }, [selected, prints.length, canChoose, piles])
   const guide = useRef<HTMLSpanElement>(null)
   const shell = useRef<HTMLDivElement>(null)
   const arrival = useRef<(() => void) | null>(null)
@@ -189,7 +233,7 @@ function Opening({
     const element = shell.current
     const target = element?.parentElement
     if (!handoff || !element || !target || reduced || !handoff.from.width) return
-    const { from, front, pose } = handoff
+    const { from, front, pose, pile } = handoff
     const to = target.getBoundingClientRect()
     if (!to.width) return
     element.style.animation = 'none'
@@ -202,23 +246,37 @@ function Opening({
     outgoing.height = H * 2
     outgoing.getContext('2d')!.drawImage(front, 0, 0, W * 2, H * 2)
     target.insertBefore(outgoing, element)
-    const exit = outgoing.animate(timing.yieldToNext(pose, direction), {
-      duration: timing.retire, easing: 'ease-in', fill: 'forwards',
+    const home = pile && (picker.current?.querySelector<HTMLElement>(`[data-pile="${pile.previous}"]`)
+      ?? picker.current?.querySelector<HTMLElement>('.sp-box-art canvas'))
+    const top = home?.querySelector<HTMLElement>(':scope > canvas:last-of-type')
+    const badge = home?.querySelector<HTMLElement>('canvas:only-of-type + .sp-stock')
+    if (top) top.style.visibility = 'hidden'
+    if (badge) badge.style.visibility = 'hidden'
+    const exit = outgoing.animate(home
+      ? timing.lift(home.getBoundingClientRect(), to, Number(home.dataset.angle ?? 0))
+      : timing.yieldToNext(pose, direction), {
+      direction: home ? 'reverse' : 'normal',
+      duration: home ? timing.swap : timing.retire, easing: home ? 'ease-in-out' : 'ease-in', fill: 'forwards',
     })
-    exit.onfinish = () => outgoing.remove()
-    const animation = element.animate(timing.lift(from, to), {
+    const restore = () => {
+      outgoing.remove()
+      if (top) top.style.visibility = ''
+      if (badge) badge.style.visibility = ''
+    }
+    exit.onfinish = restore
+    const animation = element.animate(timing.lift(from, to, pile?.angle), {
       duration: timing.swap, easing: 'cubic-bezier(.35,.08,.25,1)',
     })
     const clear = () => {
       exit.onfinish = null
       exit.cancel()
-      outgoing.remove()
+      restore()
       animation.cancel()
       arrival.current = null
     }
     arrival.current = clear
     return clear
-  }, [source, reduced])
+  }, [source, reduced, print.id])
   const floating = useRef<HTMLDivElement>(null)
   const reverse = useRef<HTMLCanvasElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -240,10 +298,10 @@ function Opening({
     const rear = reverse.current!.getContext('2d')!
     rear.clearRect(0, 0, W, H)
     rear.drawImage(print.back ?? print.front, 0, 0, W, H)
-  }, [print.front, print.back, previewProgress])
+  }, [print.id, print.front, print.back, previewProgress])
   useLayoutEffect(() => {
     return () => cancelAnimationFrame(animation.current)
-  }, [])
+  }, [print.id])
 
   function open(from: number) {
     if (opening.current) return
@@ -280,14 +338,30 @@ function Opening({
     }
     animation.current = requestAnimationFrame(frame)
   }
-  function change(i: number) {
+  function change(i: number, fromBox?: DOMRect) {
     if (opening.current || drag.current) return
+    const step = i > selected ? 1 : -1
+    let next = (i + prints.length) % prints.length
+    while (piles && next !== selected && (prints[next].quantity ?? 1) <= 0)
+      next = (next + step + prints.length) % prints.length
+    if (next === selected) return
     sound?.unlock()
     sound?.play('switch')
-    const next = (i + prints.length) % prints.length
-    if (next === selected) return
+    arrival.current?.()
     const tray = picker.current
-    if (tray && !reduced) {
+    if (tray && piles) {
+      const button = tray.querySelector<HTMLElement>(`[data-pile="${next}"]`)
+      const from = fromBox ?? (button ?? tray.querySelector('.sp-box-art canvas'))?.getBoundingClientRect()
+      if (from && !reduced) {
+        source.current = {
+          from, front: print.front, pose: 'none',
+          pile: { angle: fromBox ? 0 : Number(button?.dataset.angle ?? 0), previous: selected },
+        }
+      }
+      if (fromBox || button === document.activeElement) {
+        shell.current?.querySelector('button')?.focus({ preventScroll: true })
+      }
+    } else if (tray && !reduced) {
       const target = tray.children[next].querySelector('canvas')!.getBoundingClientRect()
       const row = tray.getBoundingClientRect()
       const pose = floating.current ? getComputedStyle(floating.current).transform : 'none'
@@ -387,12 +461,13 @@ function Opening({
     <section
       className={'sp-pack-stage sp-' + (preview ? 'preview' : phase)}
       data-captioned={!!caption}
+      data-piles={piles}
       data-reduced={reduced}
       style={packVars}
       aria-label="开启卡包"
     >
       <div className="sp-display">
-        {canChoose && (
+        {canChoose && !piles && (
           <RoundButton
             className="sp-prev"
             aria-label="上一款卡包"
@@ -402,8 +477,8 @@ function Opening({
             <ChevronLeft />
           </RoundButton>
         )}
-        {caption && <Orbit />}
-        <div className="sp-ground" aria-hidden />
+        {caption && !piles && <Orbit />}
+        {!piles && <div className="sp-ground" aria-hidden />}
         {active && goldBurst && !reduced && (
           <div className="sp-gold-burst" aria-hidden style={{ animationDuration: timing.open + 'ms' }} />
         )}
@@ -436,7 +511,7 @@ function Opening({
             </button>
           </div>
         </div>
-        {canChoose && (
+        {canChoose && !piles && (
           <RoundButton
             className="sp-next"
             aria-label="下一款卡包"
@@ -450,11 +525,27 @@ function Opening({
       {hint && (
         <p className="sp-hint">
           <span>{hint}</span>
-          <ChevronsRight />
+          {piles ? <ArrowRight aria-hidden /> : <ChevronsRight />}
         </p>
       )}
       {caption && <div className="sp-pack-caption">{caption}</div>}
-      {canChoose && (
+      {showPiles && (
+        <nav className="sp-piles" aria-label="选择卡包" ref={picker}>
+          {[0, 1].map(side => (
+            <div className="sp-pile-side" key={side}>
+              {nearby.map((i, slot) => slot % 2 === side && (
+                <Pile key={prints[i].id} print={prints[i]} index={i} selected={selected === i}
+                  disabled={phase !== 'idle' || !canChoose} change={change} />
+              ))}
+              {boxed && side === 1 && (
+                <PackBox prints={prints} selected={selected} beside={nearby} reduced={reduced} sound={sound}
+                  disabled={phase !== 'idle' || !canChoose} onSelect={change} />
+              )}
+            </div>
+          ))}
+        </nav>
+      )}
+      {canChoose && !piles && (
         <nav aria-label="选择卡包" className="sp-picker" ref={picker}>
           {prints.map((pack, i) => (
             <button
