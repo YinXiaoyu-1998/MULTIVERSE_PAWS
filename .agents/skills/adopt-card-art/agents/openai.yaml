@@ -1,0 +1,4 @@
+interface:
+  display_name: "采纳卡面素材"
+  short_description: "按作品、角色与形态归档已确认卡面，清理旧版和原始参考图并核对交付包"
+  default_prompt: "用 $adopt-card-art 归档我已确认的这批角色卡，统一命名，清理对应旧版与原始参考图，保留待审角色。"

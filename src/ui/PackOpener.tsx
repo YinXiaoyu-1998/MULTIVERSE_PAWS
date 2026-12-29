@@ -4,11 +4,12 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
   type PointerEvent,
 } from 'react'
 import { ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react'
 import { paintPack, clamp, packGeometry, type PrintSource } from './tear'
-import { ParticleFountain, paintFountain, type FountainStyle } from './fountain'
+import { ParticleFountain, paintFountain, sprayBounds, type FountainStyle } from './fountain'
 import { shouldTear } from './gestures'
 import { RoundButton } from './Controls'
 import { useReducedMotion, motion, type MotionOptions } from './motion'
@@ -26,6 +27,8 @@ export type PackPrint = {
   front: PrintSource
   back?: PrintSource
   effect?: FountainStyle
+  /** Omit to hide stock. Infinity represents an unlimited edition. */
+  quantity?: number
 }
 
 export type PackOpenerProps = MotionOptions & {
@@ -35,9 +38,31 @@ export type PackOpenerProps = MotionOptions & {
   onOpen: (print: PackPrint) => void
   onStart?: () => void
   hint?: string
+  /** Optional host content between the wrapper and the selection strip. */
+  caption?: ReactNode
   goldBurst?: boolean
   /** Display a cut at this fraction without committing an opening. */
   previewProgress?: number
+}
+
+// The dial stays attached to the wrapper, independent of the hidden cards.
+function Orbit() {
+  return (
+    <svg viewBox="-130 -130 260 260" className="sp-orbit" aria-hidden="true" fill="none" stroke="currentColor">
+      <circle r="117" strokeWidth=".45" opacity=".55" />
+      <circle r="112" strokeWidth=".8" strokeDasharray="1 5" opacity=".75" />
+      <g className="sp-dial">
+        {[0, 90, 180, 270].map(angle => (
+          <g key={angle} transform={`rotate(${angle})`}>
+            <path d="M-73-96A121 121 0 0 1 73-96" strokeWidth=".65" />
+            <path d="M-75-82A111 111 0 0 1 75-82" strokeWidth=".42" opacity=".75" />
+            <path d="M0-127L3-117L0-108L-3-117Z" fill="currentColor" stroke="none" />
+            <path d="M80-80L83-88L86-80L94-77L86-74L83-66L80-74L72-77Z" transform="rotate(-4)" fill="currentColor" stroke="none" />
+          </g>
+        ))}
+      </g>
+    </svg>
+  )
 }
 
 function Thumbnail({ print }: { print: PackPrint }) {
@@ -63,13 +88,17 @@ type Drag = {
   speed: number
 }
 
+type Handoff = { from: DOMRect; front: PrintSource; pose: string }
+
 export function PackOpener(props: PackOpenerProps) {
   const print = props.prints[props.selected ?? 0]
+  const source = useRef<Handoff | null>(null)
   return print ? (
     <Opening
       key={props.previewProgress === undefined ? print.id : 'preview-' + print.id}
       {...props}
       print={print}
+      source={source}
     />
   ) : null
 }
@@ -101,14 +130,14 @@ function Spray({ flow, effect }: { flow: { current: Flow }; effect?: FountainSty
     <canvas
       ref={layer}
       className="sp-spray"
-      width={1600}
-      height={480}
+      width={sprayBounds.width * 2}
+      height={sprayBounds.height * 2}
       aria-hidden
       style={{
-        width: (800 / W) * 100 + '%',
-        left: (-240 / W) * 100 + '%',
-        height: (240 / H) * 100 + '%',
-        top: ((seam - 240) / H) * 100 + '%',
+        width: (sprayBounds.width / W) * 100 + '%',
+        left: (-sprayBounds.inset / W) * 100 + '%',
+        height: (sprayBounds.height / H) * 100 + '%',
+        top: ((seam - sprayBounds.height) / H) * 100 + '%',
       }}
     />
   )
@@ -118,6 +147,7 @@ function Opening({
   prints,
   selected = 0,
   onSelect,
+  source,
   print,
   sound,
   onOpen,
@@ -126,10 +156,69 @@ function Opening({
   shortcuts = false,
   goldBurst = false,
   hint = '点按顶部封条或向右撕开',
+  caption,
   previewProgress,
-}: PackOpenerProps & { print: PackPrint }) {
+}: PackOpenerProps & { print: PackPrint; source: { current: Handoff | null } }) {
   const reduced = useReducedMotion(force)
   const canChoose = prints.length > 1 && !!onSelect
+  const picker = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const tray = picker.current
+    if (!tray) return
+    const button = tray.children[selected] as HTMLElement
+    function center() {
+      if (!tray || tray.scrollWidth <= tray.clientWidth) return
+      tray.scrollLeft = button.offsetLeft - (tray.clientWidth - button.offsetWidth) / 2
+    }
+    center()
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(center)
+      observer.observe(tray)
+      observer.observe(button)
+      return () => observer.disconnect()
+    }
+    window.addEventListener('resize', center)
+    return () => window.removeEventListener('resize', center)
+  }, [selected, prints.length, canChoose])
+  const guide = useRef<HTMLSpanElement>(null)
+  const shell = useRef<HTMLDivElement>(null)
+  const arrival = useRef<(() => void) | null>(null)
+  useLayoutEffect(() => {
+    const handoff = source.current
+    source.current = null
+    const element = shell.current
+    const target = element?.parentElement
+    if (!handoff || !element || !target || reduced || !handoff.from.width) return
+    const { from, front, pose } = handoff
+    const to = target.getBoundingClientRect()
+    if (!to.width) return
+    element.style.animation = 'none'
+    const direction = from.left + from.width / 2 < to.left + to.width / 2 ? -1 : 1
+    target.dataset.transfer = direction < 0 ? 'left' : 'right'
+    const outgoing = document.createElement('canvas')
+    outgoing.className = 'sp-outgoing'
+    outgoing.setAttribute('aria-hidden', 'true')
+    outgoing.width = W * 2
+    outgoing.height = H * 2
+    outgoing.getContext('2d')!.drawImage(front, 0, 0, W * 2, H * 2)
+    target.insertBefore(outgoing, element)
+    const exit = outgoing.animate(timing.yieldToNext(pose, direction), {
+      duration: timing.retire, easing: 'ease-in', fill: 'forwards',
+    })
+    exit.onfinish = () => outgoing.remove()
+    const animation = element.animate(timing.lift(from, to), {
+      duration: timing.swap, easing: 'cubic-bezier(.35,.08,.25,1)',
+    })
+    const clear = () => {
+      exit.onfinish = null
+      exit.cancel()
+      outgoing.remove()
+      animation.cancel()
+      arrival.current = null
+    }
+    arrival.current = clear
+    return clear
+  }, [source, reduced])
   const floating = useRef<HTMLDivElement>(null)
   const reverse = useRef<HTMLCanvasElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -143,6 +232,7 @@ function Opening({
 
   function render(p = 0, time = 0, flight = 0) {
     flow.current = { cut: p * W, time, opening: opening.current }
+    guide.current?.style.setProperty('--sp-cut', p * 100 + '%')
     paintPack(canvas.current!.getContext('2d')!, print.front, p, time, flight)
   }
   useLayoutEffect(() => {
@@ -157,6 +247,7 @@ function Opening({
 
   function open(from: number) {
     if (opening.current) return
+    arrival.current?.()
     opening.current = true
     flow.current.opening = true
     drag.current = null
@@ -193,7 +284,18 @@ function Opening({
     if (opening.current || drag.current) return
     sound?.unlock()
     sound?.play('switch')
-    onSelect?.((i + prints.length) % prints.length)
+    const next = (i + prints.length) % prints.length
+    if (next === selected) return
+    const tray = picker.current
+    if (tray && !reduced) {
+      const target = tray.children[next].querySelector('canvas')!.getBoundingClientRect()
+      const row = tray.getBoundingClientRect()
+      const pose = floating.current ? getComputedStyle(floating.current).transform : 'none'
+      if (target.left >= row.left && target.right <= row.right) {
+        source.current = { from: target, front: print.front, pose: pose || 'none' }
+      }
+    }
+    onSelect?.(next)
   }
   useEffect(() => {
     if (!shortcuts || !canChoose) return
@@ -209,6 +311,7 @@ function Opening({
   function down(e: PointerEvent<HTMLButtonElement>) {
     if (opening.current || drag.current || !e.isPrimary || e.button !== 0) return
     sound?.unlock()
+    arrival.current?.()
     cancelAnimationFrame(animation.current)
     e.currentTarget.setPointerCapture(e.pointerId)
     if (floating.current && !reduced) {
@@ -283,6 +386,7 @@ function Opening({
   return (
     <section
       className={'sp-pack-stage sp-' + (preview ? 'preview' : phase)}
+      data-captioned={!!caption}
       data-reduced={reduced}
       style={packVars}
       aria-label="开启卡包"
@@ -298,21 +402,22 @@ function Opening({
             <ChevronLeft />
           </RoundButton>
         )}
-        <div className="sp-ground" />
+        {caption && <Orbit />}
+        <div className="sp-ground" aria-hidden />
         {active && goldBurst && !reduced && (
           <div className="sp-gold-burst" aria-hidden style={{ animationDuration: timing.open + 'ms' }} />
         )}
-        <div className="sp-pack">
+        <div className="sp-pack" ref={shell}>
           <canvas className="sp-pack-back" ref={reverse} width={W} height={H} aria-hidden />
           <div className="sp-float" ref={floating}>
             {!reduced && (preview || phase !== 'idle') && <Spray effect={print.effect} flow={flow} />}
             <canvas className="sp-print" ref={canvas} width={W * 6} height={H * 4.5} aria-hidden />
             <span className="sp-gloss" />
+            <span className="sp-perforation" ref={guide} aria-hidden />
             <button
               type="button"
               className="sp-control sp-seal"
-              style={{ height: 'calc(' + (seam / H) * 100 + '% + 2px)' }}
-              aria-label={'撕开' + print.label + '卡包顶部封条'}
+              aria-label={'撕开' + print.label + (print.label.endsWith('包') ? '' : '卡包') + '顶部封条'}
               disabled={preview}
               aria-disabled={active || preview}
               onPointerDown={down}
@@ -348,8 +453,9 @@ function Opening({
           <ChevronsRight />
         </p>
       )}
+      {caption && <div className="sp-pack-caption">{caption}</div>}
       {canChoose && (
-        <nav aria-label="选择卡包" className="sp-picker">
+        <nav aria-label="选择卡包" className="sp-picker" ref={picker}>
           {prints.map((pack, i) => (
             <button
               type="button"
@@ -358,10 +464,15 @@ function Opening({
               disabled={active}
               aria-label={pack.label}
               aria-pressed={i === selected}
+              aria-description={pack.quantity === undefined ? undefined :
+                pack.quantity === Infinity ? '不限次数' : '剩余 ' + pack.quantity + ' 包'}
               onClick={() => change(i)}
               title={pack.label}
             >
               <Thumbnail print={pack} />
+              {pack.quantity !== undefined && (
+                <small className="sp-stock" aria-hidden>{pack.quantity === Infinity ? '∞' : '×' + pack.quantity}</small>
+              )}
             </button>
           ))}
         </nav>

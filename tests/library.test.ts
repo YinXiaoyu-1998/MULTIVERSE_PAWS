@@ -55,8 +55,10 @@ test('both entries consume the public library and styles without loading draws o
   }
   visit(root + 'preview.tsx')
   assert.ok(visited.has(root + 'editions.ts'))
+  assert.ok(visited.has(root + 'ProfileFace.tsx'))
+  assert.ok(visited.has(root + 'cardProfiles.ts'))
   for (const file of ['game.ts', 'collection.ts', 'main.tsx']) {
     assert.equal(visited.has(root + file), false, file)
   }
-  assert.deepEqual(imports('PortraitStudy.tsx'), ['./ui', './art/portraitPixels', './art/portraits', './previewCards'])
+  assert.deepEqual(imports('PortraitStudy.tsx'), ['./ui', './art/portraitPixels', './art/portraits', './previewCards', './editions', './ProfileFace'])
 })

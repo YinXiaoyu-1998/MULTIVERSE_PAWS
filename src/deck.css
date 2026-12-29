@@ -13,33 +13,21 @@
   height: 100%;
   image-rendering: pixelated;
 }
-.browsing .sp-stack {
-  margin-bottom: calc(var(--sp-card) * 0.11 + 30px);
-}
-.card-caption {
-  position: absolute;
-  top: calc(111% + 2px);
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65em;
-  font-size: clamp(14px, 5.1cqw, 22px);
-  line-height: 1.25;
-  white-space: nowrap;
-}
-.card-caption small {
-  font: 700 0.68em monospace;
-  color: var(--sp-muted);
-  letter-spacing: 0.04em;
-}
 .sp-round.favorite {
   position: absolute;
-  right: -9%;
-  bottom: 21%;
+  left: calc(100% + 8px);
+  top: 14%;
   width: clamp(38px, 13cqw, 48px);
   height: clamp(38px, 13cqw, 48px);
   z-index: 1;
+}
+.browsing { container-type: size; }
+.sp-deck .favorite {
+  top: auto;
+  left: auto;
+  bottom: calc(100% + var(--sp-stack-above, 24px));
+  right: 0;
+  transform: translateY(50%);
 }
 .favorite svg {
   width: 55%;
@@ -64,15 +52,12 @@
   }
 }
 @media (max-height: 530px) and (orientation: landscape) {
-  .browsing .sp-stack {
-    margin-bottom: calc(var(--sp-card) * 0.1 + 23px);
-  }
-  .card-caption {
-    font-size: clamp(12px, 5.5cqw, 16px);
-  }
   .sp-deck .favorite {
-    right: -9%;
-    bottom: 18%;
+    top: 10%;
+    left: calc(100% + var(--sp-stack-overhang, 16cqw));
+    right: auto;
+    bottom: auto;
+    transform: none;
     width: 38px;
     height: 38px;
   }
@@ -237,7 +222,7 @@ dialog::backdrop {
   position: absolute;
   z-index: 1;
   left: 6%;
-  bottom: 8%;
+  bottom: 52%;
   width: 17cqw;
   height: 17cqw;
   color: #ff578e;

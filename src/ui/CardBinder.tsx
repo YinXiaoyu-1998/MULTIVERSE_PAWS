@@ -23,6 +23,8 @@ export type CardBinderProps = MotionOptions & {
   onPageChange: (page: number) => void
 }
 
+// The binding edge adds four percent to the width of each leaf.
+const pageRatio = cardGeometry.ratio * 1.04
 type Direction = 1 | -1
 type Drag = {
   id: number
@@ -45,7 +47,7 @@ export function CardBinder(props: CardBinderProps) {
   useLayoutEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([{ contentRect }]) => {
-      if (contentRect.width) setSingle(contentRect.width < contentRect.height * 1.04)
+      if (contentRect.width) setSingle(contentRect.width < contentRect.height * 2 * pageRatio)
     })
     observer.observe(desk.current!)
     return () => observer.disconnect()
@@ -337,6 +339,7 @@ function Book({
         style={
           {
             '--sp-card-ratio': cardGeometry.ratio,
+            '--sp-page-ratio': pageRatio,
             '--sp-from': camera(current),
             '--sp-to': camera(destination),
           } as React.CSSProperties
@@ -395,16 +398,18 @@ function Book({
 }
 
 function CoverStamp() {
+  // Match the tooling inset so the corner leaves stay round on a tall cover.
+  const height = Math.round(160 * .89 / (.82 * pageRatio))
   return (
     <span className="sp-stamp" aria-hidden>
-      <svg className="sp-tooling" viewBox="0 0 160 200" preserveAspectRatio="none">
+      <svg className="sp-tooling" viewBox={`0 0 160 ${height}`} preserveAspectRatio="none">
         {[0, 1, 2, 3].map((i) => (
           <g
             key={i}
-            transform={`translate(${i % 2 ? 160 : 0} ${i > 1 ? 200 : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})`}
+            transform={`translate(${i % 2 ? 160 : 0} ${i > 1 ? height : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})`}
           >
             <path
-              d="M1 101V1H81M4 101V19Q19 19 19 4H81M4 34Q7 22 17 20Q25 16 24 11Q23 7 20 10M4 26Q8 19 10 24T6 28"
+              d={`M1 ${height / 2 + 1}V1H81M4 ${height / 2 + 1}V19Q19 19 19 4H81M4 34Q7 22 17 20Q25 16 24 11Q23 7 20 10M4 26Q8 19 10 24T6 28`}
               stroke="currentColor"
               fill="none"
               strokeWidth=".65"
@@ -412,7 +417,7 @@ function CoverStamp() {
             <path d="M4 4Q13 4 14 14Q4 13 4 4M26 8Q34 5 41 8Q34 11 26 8" fill="currentColor" />
           </g>
         ))}
-        {[24, 176].map((y) => (
+        {[30, height - 30].map((y) => (
           <g key={y} transform={`translate(80 ${y})`} fill="currentColor">
             <path d="M-50 0L-15 -1L-10 0L-15 1ZM50 0L15 -1L10 0L15 1ZM0 -8Q1 -1 7 0Q1 1 0 8Q-1 1 -7 0Q-1 -1 0 -8" />
             <circle cx="-8" r=".8" />

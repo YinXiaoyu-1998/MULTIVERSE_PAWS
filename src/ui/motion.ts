@@ -20,7 +20,29 @@ export const motion = {
       ]
     },
   },
-  pack: { align: 110, lead: 95, rip: 161, finishRip: 45, open: 694, reset: 180, reduced: 180 },
+  pack: {
+    align: 110, lead: 95, rip: 161, finishRip: 45, open: 694, reset: 180, reduced: 180,
+    swap: 420,
+    retire: 235,
+    yieldToNext(pose: string, direction: number) {
+      return [
+        { transform: pose, opacity: 1 },
+        { transform: `translateX(${-direction * 6}%) scale(.95)`, opacity: .94, offset: .38 },
+        { transform: `translateX(${-direction * 35}%) rotate(${-direction * 14}deg) scale(.65)`, opacity: 0 },
+      ]
+    },
+    lift(from: DOMRect, to: DOMRect) {
+      const dx = from.left + from.width / 2 - to.left - to.width / 2
+      const dy = from.top + from.height / 2 - to.top - to.height / 2
+      const angle = dx < 0 ? -1 : 1
+      return [
+        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width})` },
+        { transform: `translate(${dx * .48}px, ${dy * .23}px) scale(.83) rotate(${angle * 9}deg)`, offset: .46 },
+        { transform: `translate(0, -2%) scale(1.02) rotate(${-angle * 2}deg)`, offset: .78 },
+        { transform: 'none' },
+      ]
+    },
+  },
   flip: { delay: 115, duration: 590, cue: 490, settle: 40 },
   fade: { delay: 120, duration: 390, cue: 120, settle: 45 },
   card: { slide: 230, collect: 310, reset: 190, reduced: 70, readyReduced: 130 },
@@ -68,16 +90,23 @@ export function dragTransform({ x, y }: Offset) {
   return `translate(${x}px, ${y}px) rotate(${tilt}deg)`
 }
 
-/** Continue along the release vector. Add travel to the current position so a
- * long drag never reverses when the release animation begins. */
+/** Exit on the first axis that clears the tilted pile. Include the rotating
+ * long edge of the moving card and keep going even after a very long drag. */
 export function exitTransform(offset: Offset | undefined, width: number, height: number) {
   if (!offset) return 'translate(-155%, -4%) rotate(-13deg)'
   const { x, y } = offset
   const length = Math.hypot(x, y)
   if (!length) return 'none'
-  const reach = 1.4 * Math.hypot((width * x) / length, (height * y) / length)
-  const scale = 1 + reach / length
-  return `translate(${x * scale}px, ${y * scale}px) rotate(${(13 * x) / length}deg)`
+  const tilt = 13 * x / length
+  const angle = Math.abs(tilt) * Math.PI / 180
+  const halfWidth = (width * Math.cos(angle) + height * Math.sin(angle)) / 2
+  const halfHeight = (height * Math.cos(angle) + width * Math.sin(angle)) / 2
+  const clearance = Math.min(
+    (width * .66 + halfWidth) / Math.abs(x),
+    (height * .56 + halfHeight) / Math.abs(y),
+  )
+  const scale = Math.max(1, clearance) + .2 * width / length
+  return `translate(${x * scale}px, ${y * scale}px) rotate(${tilt}deg)`
 }
 
 // Measure the radius at the point picked up. Close to the rings, keep a

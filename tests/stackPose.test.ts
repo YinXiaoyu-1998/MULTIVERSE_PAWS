@@ -1,8 +1,57 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { cardGeometry } from '../src/ui/geometry'
+import { exitTransform } from '../src/ui/motion'
 import { stackPose } from '../src/ui/stackPose'
 
 const seeds = [0, 0.25, 0.5, 0.75, 1]
+
+const { width, height } = cardGeometry
+
+function rotatedCorners(angle: number) {
+  const radians = angle * Math.PI / 180
+  return [-width / 2, width / 2].flatMap(x => [-height / 2, height / 2].map(y => ({
+    x: x * Math.cos(radians) - y * Math.sin(radians),
+    y: x * Math.sin(radians) + y * Math.cos(radians),
+  })))
+}
+
+test('all four tilted layers fit beside the controls on the full-length print', () => {
+  for (const seed of seeds) {
+    for (let index = 1; index <= 64; index++) {
+      const pose = stackPose(index, seed)
+      for (const corner of rotatedCorners(pose.angle)) {
+        const x = corner.x + width * pose.x / 100
+        const y = corner.y + height * pose.y / 100
+        assert.ok(Math.abs(x) <= width * .66)
+        assert.ok(y + width * .0085 >= -height * .54)
+        assert.ok(y + width * .0085 * 4 <= height * .56)
+      }
+    }
+  }
+})
+
+test('both flicks and long drags clear the entire pile along their release vector', () => {
+  for (const distance of [width * .05, width / 2, width * 3]) {
+    for (let degree = 0; degree < 360; degree++) {
+      const x = distance * Math.cos(degree * Math.PI / 180)
+      const y = distance * Math.sin(degree * Math.PI / 180)
+      const end = exitTransform({ x, y }, width, height)
+      const match = end.match(/^translate\((.+)px, (.+)px\) rotate\((.+)deg\)$/)
+      assert.ok(match, end)
+      const [dx, dy, angle] = match.slice(1).map(Number)
+      assert.ok(Math.abs(x * dy - y * dx) < 1e-6)
+      assert.ok(dx * x + dy * y > x * x + y * y)
+      assert.ok(Math.abs(angle) <= 15)
+      const corners = rotatedCorners(angle)
+      assert.ok(
+        corners.every(c => (dx + c.x) * Math.sign(dx) > width * .66) ||
+        corners.every(c => (dy + c.y) * Math.sign(dy) > height * .56),
+        end,
+      )
+    }
+  }
+})
 
 test('poses stay within the card bounds', () => {
   for (const seed of seeds) {

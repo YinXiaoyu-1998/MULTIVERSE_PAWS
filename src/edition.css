@@ -1,8 +1,10 @@
+@import './profileFace.css';
+
 .detail-art .close {
   position: absolute;
   z-index: 1;
-  left: -9%;
-  bottom: 21%;
+  right: calc(100% + 8px);
+  top: 14%;
   width: clamp(38px, 13cqw, 48px);
   height: clamp(38px, 13cqw, 48px);
 }
@@ -10,11 +12,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(14px, 3dvh, 30px);
+  gap: clamp(10px, 1.5dvh, 24px);
 }
 .detail-art {
   position: relative;
-  width: min(79vw, 52dvh, 488px);
+  width: min(calc(100vw - 110px), calc((100dvh - 220px) * var(--sp-card-ratio)), 488px);
   container-type: inline-size;
 }
 .detail-notes {
@@ -78,10 +80,10 @@
 @media (orientation: landscape) and (min-width: 560px) {
   .study {
     flex-direction: row;
-    gap: min(9vw, 120px);
+    gap: clamp(66px, 8vw, 120px);
   }
   .detail-art {
-    width: min(43vw, 72dvh, 496px);
+    width: min(40vw, calc((100dvh - 52px) * var(--sp-card-ratio)), 496px);
   }
   .detail-notes {
     width: min(37vw, 360px);
@@ -92,4 +94,13 @@
   .detail-notes h3 {
     font-size: clamp(16px, 2.95vw, 28px);
   }
+}
+
+@media (orientation: portrait) {
+  .detail-notes { gap: 6px; }
+  .detail-notes h3 { display: none; }
+  .detail-notes p { font-size: 13px; }
+}
+@media (max-height: 470px) {
+  .detail-notes { gap: 6px; }
 }

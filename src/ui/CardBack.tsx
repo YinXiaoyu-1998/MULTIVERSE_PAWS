@@ -114,6 +114,36 @@ function Astrolabe() {
   )
 }
 
+// One engraving is shared by the two ends. Keep the moon and the main
+// astrolabe circular, with the pointed rails joining them along the long axis.
+function Moon({ gold }: { gold: string }) {
+  return (
+    <g fill="none" stroke={gold}>
+      {[-1, 1].map((side) => (
+        <g key={side} transform={`scale(${side} 1)`}>
+          <path d="M0 14Q35 42 74 52V117Q50 92 0 89" strokeWidth=".75" />
+          <path d="M18 21Q45 40 66 43M19 94Q55 99 74 126" strokeWidth=".45" />
+          <path d="M0 21Q9 45 56 57Q10 70 0 89" fill="#211b49" />
+          <path d="M24 39Q35 54 53 57Q35 60 24 74Q32 57 24 39" fill={gold} stroke="none" />
+          <path d="M74 62 77 80 74 98 71 80Z" fill={gold} />
+          <path d="M15 80 40 72 58 80 51 98" strokeWidth=".65" stroke="#ac9ae7" />
+          <circle cx="40" cy="72" r="1.6" fill="#fff5bb" stroke="none" />
+          <circle cx="51" cy="98" r="1.2" fill="#aaeaff" stroke="none" />
+          <path d={star} transform="translate(58 80) scale(.76)" fill="#fff1ad" stroke="none" />
+          <path d={star} transform="translate(41 31) scale(.56)" fill="#97eaff" stroke="none" />
+        </g>
+      ))}
+      <circle cy="57" r="24" fill="#15153a" />
+      <circle cy="57" r="21" strokeDasharray=".6 2.7" strokeWidth="2.5" />
+      <path d="M3 40A17 17 0 1 0 17 58C5 71 -17 52 3 40Z" fill={gold} stroke="none" />
+      <path d={star} transform="translate(5 52) scale(1.22)" fill="#9af8ff" stroke="none" />
+      <path d="M0 2 9 11 0 20 -9 11Z M0 81 9 90 0 102 -9 90Z" fill="#211b42" strokeWidth="1.6" />
+      <path d={star} transform="translate(0 11)" fill="#fff1ad" stroke="none" />
+      <path d={star} transform="translate(0 90)" fill="#fff1ad" stroke="none" />
+    </g>
+  )
+}
+
 export function CardBack() {
   const id = useId()
   const gold = `url(#${id}-gold)`
@@ -140,20 +170,18 @@ export function CardBack() {
           <g id={id + '-corner'}>
             <Relief metal={gold} />
           </g>
+          <g id={id + '-moon'}>
+            <Moon gold={gold} />
+          </g>
         </defs>
         <path d={rim(3, 4)} fill={`url(#${id}-ink)`} stroke="#110e2c" strokeWidth="7" />
         <path d={rim(3, 4)} fill={`url(#${id}-weave)`} stroke={gold} strokeWidth="3.8" />
         <path d={rim(3, 4)} fill="none" stroke="#fff7ca" strokeWidth=".55" />
         <path d={rim(7, 7)} fill="none" stroke={gold} strokeWidth=".85" />
-        <g transform={`translate(${w / 2} ${h / 2}) scale(${Math.min(w / 180, h / 200)})`}>
+        <use href={'#' + id + '-moon'} transform={`translate(${w / 2} 0)`} />
+        <use href={'#' + id + '-moon'} transform={`translate(${w / 2} ${h}) rotate(180)`} />
+        <g transform={`translate(${w / 2} ${h / 2})`}>
           <Astrolabe />
-          {[-1, 1].map((side) => (
-            <g key={side} transform={`scale(1 ${side})`}>
-              <path d="M-43 -91Q-14 -91 0 -80Q14 -91 43 -91Q16 -89 0 -76Q-16 -89 -43 -91Z" fill={gold} />
-              <path d="M0 -99 9 -89 0 -79 -9 -89Z" fill="#211b42" stroke={gold} strokeWidth="1.6" />
-              <path d={star} transform="translate(0 -89)" fill="#fff1ad" />
-            </g>
-          ))}
           {[-1, 1].map((side) => (
             <g key={side} transform={`scale(${side} 1)`}>
               <path d="M-79 -35Q-77 -11 -69 0Q-77 11 -79 35L-77 0Z" fill={gold} />

@@ -4,10 +4,14 @@
   align-items: center;
 }
 .sp-pack-stage {
-  --sp-w: min(60vw, 36.5dvh, 374px);
-  --sp-gap: clamp(40px, 6.8dvh, 77px);
-  --sp-mini: min(13.5vw, 7.35dvh, 77px);
-  --sp-space: clamp(18px, 3.4dvh, 42px);
+  /* Keep the lifted seal and particles inside the host's clipping bounds. */
+  --sp-clearance: min(6cqh, 50px);
+  --sp-pack-height: clamp(120px, 73cqh - 127px - var(--sp-clearance), 690px);
+  --sp-mini-height: clamp(50px, 13cqh, 113px);
+  --sp-w: min(55vw, calc(var(--sp-pack-height) * var(--sp-pack-ratio)));
+  --sp-mini: min(12.5vw, calc(var(--sp-mini-height) * var(--sp-pack-ratio)));
+  --sp-gap: clamp(12px, 3cqh, 34px);
+  --sp-space: clamp(10px, 2.3cqh, 25px);
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -74,6 +78,7 @@
   top: 0;
   left: 0;
   width: 100%;
+  height: var(--sp-seal-height);
   pointer-events: auto;
   touch-action: none;
   cursor: grab;
@@ -149,7 +154,7 @@
 .sp-guide {
   position: absolute;
   left: 0;
-  top: calc(100% - 2px);
+  top: 100%;
   width: 100%;
   height: 24px;
   overflow: hidden;
@@ -236,14 +241,14 @@
   stroke-width: 2.95;
 }
 .sp-hint {
-  margin: 0;
+  order: -1;
+  margin: 0 0 calc(var(--sp-gap) + var(--sp-clearance));
   color: #383163;
   justify-content: center;
   gap: 5px;
   font-size: clamp(15px, 2dvh, 20px);
   font-weight: 750;
   letter-spacing: 1.5px;
-  margin-top: var(--sp-gap);
   line-height: 1.5;
   text-shadow: 0 2px #fffd;
 }
@@ -254,7 +259,7 @@
 .sp-picker {
   margin-top: var(--sp-space);
   gap: calc(var(--sp-mini) * 0.32);
-  padding: calc(var(--sp-mini) * 0.16) calc(var(--sp-mini) * 0.33);
+  padding: calc(var(--sp-mini-height) * 0.25) calc(var(--sp-mini) * 0.4) calc(var(--sp-mini-height) * 0.12);
   border-radius: calc(var(--sp-mini) * 0.37);
   border: 2px solid #fff;
   background: #fffc;
@@ -306,6 +311,7 @@
 }
 .sp-picker canvas {
   width: 100%;
+  height: auto;
   filter: drop-shadow(0 3px 2px #1f185e40);
   transition: transform 0.19s;
 }
@@ -318,11 +324,17 @@
 }
 .sp-opening .sp-round,
 .sp-opening .sp-picker,
+.sp-dragging .sp-hint,
 .sp-opening .sp-hint,
 .sp-opening .sp-ground,
 .sp-pack-stage:not(.sp-idle) :is(.sp-guide, .sp-gloss) {
   opacity: 0;
   pointer-events: none;
+}
+/* During a tear the oversize print and spray extend outside the physical
+   wrapper. A preserved 3D layer can clip both at the top edge in Chromium. */
+.sp-pack-stage:not(.sp-idle) .sp-pack {
+  transform-style: flat;
 }
 .sp-pack-stage:not(.sp-idle) .sp-float {
   transform: none;
@@ -349,12 +361,6 @@
   }
 }
 @media (max-width: 640px) {
-  .sp-pack-stage {
-    --sp-w: min(61vw, 35dvh);
-    --sp-mini: min(13vw, 7.45dvh);
-    --sp-space: 4.2dvh;
-    --sp-gap: 7.5dvh;
-  }
   .sp-prev {
     right: calc(100% + 5vw);
   }
@@ -367,10 +373,8 @@
 }
 @media (max-height: 530px) and (orientation: landscape) {
   .sp-pack-stage {
-    --sp-w: 39dvh;
-    --sp-mini: 8.8dvh;
-    --sp-gap: 6.8dvh;
-    --sp-space: 3.4dvh;
+    --sp-pack-height: calc(75cqh - 88px - var(--sp-clearance));
+    --sp-mini-height: clamp(47px, 14cqh, 72px);
   }
   .sp-hint {
     font-size: 13px;
@@ -413,4 +417,120 @@
   0%, 16% { opacity: 0; transform: translate(-50%, -50%) scale(.12); }
   47% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55) rotate(20deg); }
+}
+
+.sp-picker {
+  position: relative;
+  max-width: min(91vw, 830px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-border) transparent;
+}
+.sp-picker button { flex-shrink: 0; }
+.sp-picker .sp-stock {
+  position: absolute;
+  top: -8%;
+  right: -11%;
+  color: var(--sp-ink);
+  font: 800 clamp(10px, calc(var(--sp-mini) * 0.2), 14px)/1.3 var(--sp-font);
+  background: var(--sp-panel);
+  border: 1px solid var(--sp-border);
+  border-radius: 12px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A permanent notch indicates the one edge which can be torn. The cut consumes
+   the guide along with the foil, including on partial drags and spring-back. */
+.sp-perforation {
+  position: absolute;
+  top: var(--sp-seal-height);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  transform: translateY(-50%);
+  border-top: 2px dashed #fff9b3;
+  filter: drop-shadow(0 1px 1px #170b54);
+  clip-path: inset(-12px -1px -12px var(--sp-cut, 0%));
+  pointer-events: none;
+}
+.sp-perforation::before, .sp-perforation::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 0;
+  width: 13px;
+  height: 14px;
+  background: var(--sp-focus);
+  clip-path: polygon(0 0, 35% 0, 100% 50%, 35% 100%, 0 100%);
+}
+.sp-perforation::after { left: auto; right: 0; transform: rotate(180deg); }
+.sp-orbit {
+  position: absolute;
+  width: min(204%, 95vw);
+  height: auto;
+  left: 50%;
+  mask-image: linear-gradient(transparent 7%,black 16% 84%,transparent 93%);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--sp-amber, #ffda86);
+  opacity: .76;
+  pointer-events: none;
+}
+.sp-pack-stage .sp-display > .sp-round {
+  z-index: 1;
+  transition: opacity .16s, translate .18s, scale .18s, box-shadow .18s;
+}
+.sp-perforation, .sp-pack-caption { transition: opacity .16s; }
+.sp-pack-caption { position: relative; color: var(--sp-ink); }
+.sp-pack-stage[data-captioned="true"] .sp-ground {
+  width: 128%;
+  height: 9%;
+  left: -14%;
+  bottom: -7%;
+  background: radial-gradient(ellipse, #07080ecc 10%, transparent 68%);
+}
+.sp-opening :is(.sp-orbit,.sp-pack-caption,.sp-perforation) { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-pack-stage[data-reduced="false"] .sp-dial {
+    animation: sp-orbit-set .64s cubic-bezier(.16,1,.3,1);
+  }
+  .sp-pack-stage[data-reduced="false"].sp-opening .sp-dial {
+    animation: sp-orbit-release .48s cubic-bezier(.2,.72,.24,1) both;
+  }
+  .sp-pack-stage[data-reduced="false"].sp-opening .sp-orbit {
+    animation: sp-orbit-fade .52s ease-out both;
+  }
+}
+@keyframes sp-orbit-set {
+  from { transform: rotate(-24deg) scale(.9); opacity: .4; }
+}
+@keyframes sp-orbit-release {
+  33% { transform: scale(.84) rotate(9deg); }
+  100% { transform: scale(1.25) rotate(38deg); opacity: 0; }
+}
+
+@keyframes sp-orbit-fade {
+  0% { opacity: .76; }
+  100% { opacity: 0; }
+}
+
+.sp-outgoing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-idle[data-reduced="false"] .sp-display[data-transfer] .sp-dial {
+    animation: sp-turn-dial .42s cubic-bezier(.35,.08,.25,1);
+  }
+  .sp-idle[data-reduced="false"] .sp-display[data-transfer="left"] .sp-dial {
+    animation-direction: reverse;
+  }
+}
+@keyframes sp-turn-dial {
+  to { transform: rotate(90deg); }
 }

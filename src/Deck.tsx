@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Grid2X2, Grid3X3, Heart, LockKeyhole, X } from 'lucide-react'
 import {
   CardBinder,
+  cardGeometry,
   SeriesCover,
   CardStack,
   Wordmark,
@@ -44,17 +45,7 @@ export function Deck({ cards, done, sound, reduced, ...likes }: Props) {
         <Face card={card} still={reduced || !revealed} perform={revealed && !reduced} />
       )}
       renderBack={() => <CardBack />}
-      renderAccessory={(card, revealed) =>
-        revealed && (
-          <>
-            <div className="card-caption" aria-hidden>
-              <small>NO. {card.serial}</small>
-              <strong>{card.name}</strong>
-            </div>
-            <Favorite {...likes} card={card} />
-          </>
-        )
-      }
+      renderAccessory={(card, revealed) => revealed && <Favorite {...likes} card={card} />}
       finishLabel="下一包"
       finishAriaLabel="返回卡包"
       onComplete={done}
@@ -231,6 +222,7 @@ export function Album({ owned, close, sound, ...likes }: AlbumProps) {
     <dialog
       ref={dialog}
       aria-label="卡册"
+      style={{ '--sp-card-ratio': cardGeometry.ratio } as React.CSSProperties}
       onCancel={(e) => {
         // A platform back gesture may request dismissal of the native dialog.
         // Only the album's close button should exit the collection.

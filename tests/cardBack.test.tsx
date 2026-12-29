@@ -21,6 +21,11 @@ test('CardBack has the shared ratio, its own svg and the MULTIVERSE PAWS mark', 
   const svg = root.querySelector('svg')
   assert.ok(svg, 'CardBack draws its own svg')
   assert.equal(mark(svg), 'MULTIVERSE PAWS')
+  assert.equal(svg.getAttribute('viewBox'), `0 0 ${cardGeometry.width} ${cardGeometry.height}`)
+  assert.equal(cardGeometry.height, cardGeometry.width * 2)
+  assert.equal(svg.querySelector('.sp-paw-mark')?.getAttribute('viewBox'), '-40 -34 80 66')
+  assert.equal(svg.querySelector('.sp-wordmark')?.getAttribute('viewBox'), '0 0 130 51')
+  assert.equal(svg.querySelectorAll('use[href$="-moon"]').length, 2)
 })
 
 test('flip backs match across five rarities without frame attributes', () => {
@@ -39,8 +44,21 @@ test('flip backs match across five rarities without frame attributes', () => {
     assert.equal(back.querySelectorAll('[data-rarity], [data-trait]').length, 0)
     const front = body.querySelector('.sp-front')
     assert.ok(front)
+    assert.equal(front.getAttribute('aria-hidden'), 'true')
     assert.equal(front.querySelector('.sp-trait-frame')?.getAttribute('data-rarity'), rarity)
     assert.equal(front.querySelector('.sp-back'), null)
+  }
+})
+
+test('reduced standalone cards show the face at once, but an unrevealed stack still conceals it', () => {
+  for (const announcing of [undefined, false, true]) {
+    const body = render(
+      <CardReveal kind="foil" reduced back={<CardBack />} announcing={announcing}>
+        <TraitFrame rarity="UR" />
+      </CardReveal>,
+    )
+    assert.equal(body.querySelector('.sp-front')?.getAttribute('aria-hidden'), String(announcing === false))
+    assert.equal(body.querySelector('.sp-pulse'), null)
   }
 })
 

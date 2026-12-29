@@ -27,6 +27,15 @@ test('single frames can be inspected but cannot stand in for animated clips', ()
   assert.throws(() => checkPoses(draw, 'idle', 4), /没有像素变化/)
 })
 
+test('pose checks reject malformed portrait buffers independently of the long card shape', () => {
+  for (const bad of [{ width: 180, height: 360 }, { data: new Uint8ClampedArray(4) }]) {
+    assert.throws(() => checkPoses(p => {
+      p.dot('#112233', 0, 0)
+      Object.assign(p, bad)
+    }, 'still', 1), /画布与原画规格不同/)
+  }
+})
+
 test('joint motion rotates a layer about its pivot and leaves the next layer fixed', () => {
   const loop = checkPoses((p, _, i) => {
     const pen = posePen(p)

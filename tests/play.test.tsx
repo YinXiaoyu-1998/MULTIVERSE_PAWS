@@ -152,8 +152,11 @@ test('card controls advance once per reveal, and the last card returns to the pa
     const card = deal[i - 1]
     const face = view.container.querySelector('.sp-front .sp-trait-frame')!
     assert.equal(face.getAttribute('data-rarity'), card.rank)
-    assert.equal(face.querySelector('svg')?.getAttribute('aria-label'), card.rank + '，' + card.traits.join('、'))
+    assert.equal(face.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label'), card.rank + '，' + card.traits.join('、'))
     assert.equal(face.querySelector('canvas')?.width, 144)
+    assert.equal(face.querySelectorAll('.profile-skill').length, 2)
+    assert.equal(face.querySelector('.profile-origin')?.textContent, card.pack.name + 'NO. ' + card.serial)
+    assert.equal(face.querySelector('.sp-radar')?.getAttribute('data-axes'), '5')
     assert.equal(face.closest('.sp-front')?.getAttribute('aria-hidden'), 'true')
     assert.equal(view.container.querySelector('.card-caption'), null)
     assert.equal(view.queryByLabelText('收藏卡牌'), null)
@@ -1179,10 +1182,13 @@ function previewCard(card: Element) {
   const canvas = card.querySelector('canvas[aria-label]')
   const frame = card.querySelector<HTMLElement>('.sp-trait-frame')
   const name = canvas?.getAttribute('aria-label')?.replace(/像素立绘$/, '')
-  const appearance = frame?.querySelector('svg[aria-label]')?.getAttribute('aria-label')
+  const appearance = frame?.querySelector(':scope > svg[aria-label]')?.getAttribute('aria-label')
   assert.ok(portraits.some((portrait) => portrait.name === name), name)
   assert.ok(appearance)
   assert.equal(frame?.style.aspectRatio, String(cardGeometry.ratio))
+  assert.equal(frame?.querySelector('.profile-identity strong')?.textContent, name)
+  assert.equal(frame?.querySelectorAll('.sp-plot circle').length, 5)
+  assert.equal(frame?.querySelectorAll('.profile-skill').length, 2)
   return { name, appearance, rarity: frame?.dataset.rarity }
 }
 
@@ -1753,4 +1759,202 @@ test('NightSky sizes the background to its host and disconnects on unmount', () 
   } finally {
     globalThis.ResizeObserver = previous
   }
+})
+
+test('the live lobby settles a pending tear once, awards levels, and lets a new player spend free packs', async t => {
+  t.mock.method(Date, 'now', () => 1_800_000_000_000)
+  const { Play } = await import('../src/Play')
+  const { playerKey } = await import('../src/playerStore')
+  const { specialById } = await import('../src/market')
+  type Player = import('../src/progression').Player
+  mockDialog()
+  const oldMedia = window.matchMedia
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const map = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => map.set(key, value),
+  } })
+  window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} } as MediaQueryList)
+  t.after(() => {
+    cleanup()
+    window.matchMedia = oldMedia
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const read = () => JSON.parse(map.get(playerKey)!) as Player
+  const mount = () => render(<React.StrictMode><Play /></React.StrictMode>)
+  let view = mount()
+  const button = (name: string | RegExp) => view.getByRole('button', { name })
+  const click = (name: string | RegExp) => fireEvent.click(button(name))
+  const nav = (name: string) => fireEvent.click(within(view.getByRole('navigation', { name: '游戏导航' })).getByRole('button', { name }))
+  nav('市场')
+  assert.ok(view.getByText(/市场将在 2 级开放/))
+  click('去开包')
+  click(/撕开.*顶部封条/)
+  const reserved = read()
+  assert.equal(reserved.owned.length, 0)
+  assert.equal(reserved.pending.length, 5)
+  view.unmount()
+  view = mount()
+  assert.equal(read().stats.opened, 1)
+  assert.deepEqual(read().owned, reserved.pending)
+  assert.equal(view.queryByText(/经验|奖杯|升级/), null, 'no rewards until after the last card')
+  for (let i = 0; i < 5; i++) {
+    await settle(true)
+    if (!i) click('收藏卡牌')
+    await act(async () => { click(i === 4 ? '下一包' : '下一张') })
+  }
+  assert.equal(read().boxes, 1)
+  assert.ok(view.getByRole('dialog', { name: '收藏家升级' }))
+  assert.deepEqual(read().likes, reserved.pending.slice(0, 1))
+  click('开宝箱')
+  click('开启 1 个宝箱')
+  assert.equal(read().boxes, 0)
+  assert.equal(read().stats.boxes, 1)
+  click('收下')
+  nav('市场')
+  const [id] = read().shelf.offers
+  const pack = specialById(id)!
+  click('领取' + pack.name)
+  assert.ok(button('已领取' + pack.name).hasAttribute('disabled'))
+  click('全部领取')
+  assert.equal(read().stats.claims, 6)
+  click('收下')
+  view.unmount()
+  view = mount()
+  nav('市场')
+  assert.ok(button('本轮已领完').hasAttribute('disabled'))
+  nav('背包')
+  click(pack.name + '详情与概率')
+  assert.equal((view.getByLabelText('选择概率卡包') as HTMLSelectElement).value, id)
+  click('关闭')
+  click('选择' + pack.name)
+  const count = read().stock[id]
+  assert.equal(button(pack.name).getAttribute('aria-pressed'), 'true')
+  assert.equal(button(pack.name).getAttribute('aria-description'), '剩余 ' + count + ' 包')
+  click(/撕开.*顶部封条/)
+  const result = read().pending
+  assert.equal(result.length, pack.size)
+  tick()
+  assert.equal(read().stats.opened, 2)
+  assert.equal(read().stock[id] ?? 0, count - 1)
+  for (let i = 0; i < result.length; i++) {
+    await settle(true)
+    assert.ok(view.getByText(library.find(c => c.id === result[i])!.name))
+    await act(async () => { click(i + 1 === result.length ? '下一包' : '下一张') })
+  }
+  nav('奖杯')
+  click('已获得')
+  assert.ok(view.getByText('市场常客'))
+  assert.ok(view.getByText('开箱能手'))
+  const xp = read().xp
+  nav('开包')
+  assert.equal(read().xp, xp)
+  assert.equal(read().stats.opened, 2)
+
+  // A milestone offered by the celebration and the market is a single grant.
+  view.unmount()
+  const { restorePlayer, firstPack } = await import('../src/progression')
+  const { xpForLevel } = await import('../src/level')
+  const almost = restorePlayer({ ...read(), selected: firstPack, xp: xpForLevel(9) })
+  const prior = almost.stock.crown ?? 0
+  map.set(playerKey, JSON.stringify({ ...almost, xp: xpForLevel(10) - 1 }))
+  view = mount()
+  click(/撕开.*顶部封条/)
+  tick()
+  for (let i = 0; i < 5; i++) {
+    await settle(true)
+    await act(async () => { click(i === 4 ? '下一包' : '下一张') })
+  }
+  assert.ok(view.getByRole('dialog', { name: '收藏家升级' }))
+  click('领取王冠包')
+  assert.equal(read().stock.crown, prior + 1)
+  assert.equal(read().milestone, 10)
+  click('收下')
+  nav('市场')
+  assert.ok(button('Lv. 20').hasAttribute('disabled'))
+  assert.equal(read().stock.crown, prior + 1)
+})
+
+test('accepted profiles filter, enlarge, step through both forms, and switch to the full grid without a draw', t => {
+  mockDialog()
+  const hash = window.location.hash
+  window.location.hash = '#profiles'
+  t.after(() => { window.location.hash = hash })
+  const view = render(<Gallery />)
+  const click = (name: string | RegExp) => fireEvent.click(view.getByRole('button', { name }))
+  const preview = () => within(view.getByRole('group', { name: '五维角色卡' }))
+  assert.equal(preview().getAllByRole('button').length, 3)
+  assert.ok(preview().getByText('枪法'))
+  assert.ok(preview().getByText('预知感应'))
+  click('暂停待机')
+  fireEvent.change(view.getByLabelText('卡面作品'), { target: { value: 'onepiece' } })
+  click(/放大 025/)
+  const single = () => within(view.getByRole('dialog'))
+  assert.ok(single().getByText('蒙奇·D·路飞（常态）'))
+  click('下一张')
+  assert.ok(single().getByText('蒙奇·D·路飞（五档）'))
+  assert.ok(single().getByText('解放之鼓'))
+  click(library.find(card => card.id === 26)!.portrait.gesture)
+  assert.ok(single().getByText('返回待机'))
+  fireEvent.keyDown(view.getByRole('dialog'), { key: 'ArrowLeft' })
+  assert.ok(single().getByText('蒙奇·D·路飞（常态）'))
+  click('返回卡面预览')
+  click('全部平铺')
+  assert.equal(preview().getAllByRole('button').length, 13)
+  fireEvent.change(view.getByLabelText('卡面作品'), { target: { value: '' } })
+  assert.equal(preview().getAllByRole('button').length, library.length)
+  assert.ok(preview().getByText('空条徐伦'))
+  click('分页预览')
+  click('下一组卡面')
+  assert.ok(view.getByText('4–6 / 61'))
+  view.unmount()
+  assert.equal(frames.size, 0)
+})
+
+test('pack caption and edge hints never expand the tear target or reveal the contents', () => {
+  const opened: string[] = []
+  const prints = ['春', '夏'].map(label => ({ label, id: label, front: document.createElement('canvas') }))
+  let active = 0
+  const view = render(<PackOpener prints={prints} onSelect={() => {}} reduced
+    onStart={() => active++} onOpen={p => opened.push(p.label)} caption={<button>查看概率</button>} />)
+  const stage = view.getByLabelText('开启卡包')
+  assert.equal(stage.getAttribute('data-reduced'), 'true')
+  assert.ok(stage.querySelector('.sp-orbit[aria-hidden="true"]'))
+  assert.ok(stage.querySelector('.sp-perforation[aria-hidden="true"]'))
+  assert.equal(stage.querySelectorAll('.sp-float button').length, 1)
+  assert.equal(stage.querySelector('.sp-gold-burst'), null)
+  fireEvent.click(view.getByText('查看概率'))
+  tick()
+  assert.equal(active, 0)
+  fireEvent.click(view.getByLabelText('撕开春卡包顶部封条'))
+  tick()
+  assert.deepEqual(opened, ['春'])
+})
+
+test('level-one bag returns directly to the seal and keeps the named odds shortcut available', async t => {
+  const { Play } = await import('../src/Play')
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const map = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => map.set(key, value),
+  } })
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  mockDialog()
+  const page = render(<Play />)
+  const click = (name: string | RegExp) => fireEvent.click(page.getByRole('button', { name }))
+  click('背包')
+  click('去开包')
+  assert.ok(page.getByLabelText(/撕开.*顶部封条/))
+  click(/查看赛博朋克 2077抽卡概率/)
+  const panel = page.getByRole('dialog')
+  assert.ok(within(panel).getByText('普通系列包末张概率'))
+  assert.ok(within(panel).getByText('特殊包首张概率'))
+  click('关闭')
+  assert.ok(page.getByText('收集 0 / 12'))
 })

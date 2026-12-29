@@ -19,6 +19,11 @@ async function inline(entry, output) {
     )
   assert(!offline.includes('./assets/'), 'An external asset is still referenced')
   await writeFile(join(root, output), offline)
+  return offline
 }
 await inline('index.html', 'StarPaws.html')
-await inline('ui.html', 'Components.html')
+const library = await inline('ui.html', 'Components.html')
+const profiles = library
+  .replace('<html ', '<html data-profile-library ')
+  .replace(/<title>.*?<\/title>/, '<title>五维卡面 · MULTIVERSE PAWS</title>')
+await writeFile(join(root, 'Profiles.html'), profiles)
