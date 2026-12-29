@@ -1,0 +1,154 @@
+/* The print picks up the enamel and metal of the surrounding TraitFrame. */
+.profile-paper {
+  --sp-ink: #f2f2ff;
+  --finish: var(--sp-metal);
+  --sp-accent: var(--finish);
+  --sp-radar-label: var(--sp-ink);
+  --sp-radar-grid: color-mix(in srgb, var(--sp-accent) 31%, transparent);
+  --sp-radar-edge: var(--sp-outline);
+  --engraving: color-mix(in srgb, var(--finish) 64%, transparent);
+  --inscription: color-mix(in srgb, var(--finish) 55%, var(--sp-ink));
+  display: grid;
+  position: absolute;
+  inset: 0;
+  grid-template-rows: 50.5% 11% 26.65% 11.85%;
+  color: var(--sp-ink);
+  font-family: var(--sp-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background: linear-gradient(180deg, var(--sp-enamel) 53%, var(--sp-outline) 80%, var(--sp-enamel));
+}
+[data-rarity='R'] .profile-paper { --finish: var(--sp-blue-rim); }
+[data-rarity='SR'] .profile-paper { --finish: var(--sp-violet-rim); }
+[data-rarity='UR'] .profile-paper {
+  --finish: #7efaff;
+  --engraving: #f79aff;
+}
+.profile-art {
+  position: relative;
+  background: var(--sp-outline);
+  overflow: hidden;
+  border-bottom: 1.2cqw solid var(--sp-outline);
+}
+.profile-art canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  image-rendering: pixelated;
+  display: block;
+}
+.profile-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 -1.5cqw 4cqw #140d247a;
+  pointer-events: none;
+}
+.profile-inlay {
+  position: absolute;
+  width: 100%;
+  bottom: 0;
+  pointer-events: none;
+}
+.profile-identity {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.35cqw;
+  padding-top: 2.5cqw;
+}
+.profile-identity strong {
+  font-weight: 950;
+  line-height: 1.12;
+  letter-spacing: .08em;
+  padding-left: .08em;
+  white-space: nowrap;
+  color: var(--sp-light);
+  text-shadow: 0 .55cqw .65cqw var(--sp-outline);
+  -webkit-text-stroke: .02em;
+}
+.profile-origin, .profile-caption {
+  display: flex;
+  font-size: 3.95cqw;
+  font-weight: 650;
+  letter-spacing: .075em;
+  line-height: 1.25;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqw;
+  color: var(--inscription);
+}
+.profile-origin i {
+  width: 1.4cqw;
+  height: 1.4cqw;
+  background: var(--finish);
+  transform: rotate(45deg);
+}
+.profile-paper .sp-radar {
+  display: block;
+  align-self: center;
+  justify-self: center;
+  height: 100%;
+  width: 91%;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+.profile-paper .sp-plot { animation: none; }
+.profile-paper .sp-plot circle { fill: var(--sp-light); }
+.profile-abilities { display: block; padding: .4cqw 8.8cqw 0; }
+.profile-caption {
+  letter-spacing: .2em;
+  margin: 0 0 1cqw;
+  font-size: 4cqw;
+}
+.profile-caption::before, .profile-caption::after {
+  content: '';
+  flex: 1;
+  height: 1.8cqw;
+  background: var(--engraving);
+  clip-path: polygon(0 50%,92% 37%,96% 0,100% 50%,96% 100%,92% 63%);
+}
+.profile-caption::after { transform: scaleX(-1); }
+.profile-skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 3cqw;
+  position: relative;
+}
+.profile-skills::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: .5cqw;
+  background: var(--engraving);
+  clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+.profile-skill {
+  --stamp: #edf6ff;
+  font-weight: 750;
+  font-size: 4.85cqw;
+  height: 10cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: 1.55cqw;
+  color: var(--sp-ink);
+}
+.profile-skill[data-grade='R'] { --stamp: var(--sp-blue-rim); }
+.profile-skill[data-grade='SR'] { --stamp: var(--sp-violet-rim); }
+.profile-skill[data-grade='SSR'] { --stamp: var(--sp-gold-rim); }
+.profile-skill[data-grade='UR'] { --stamp: linear-gradient(115deg,#7efaff,#edf6ff 42%,#f79aff 76%,#ffdc79); }
+.profile-skill b {
+  display: grid;
+  place-items: center;
+  min-width: 8cqw;
+  height: 7.4cqw;
+  padding: 0 1.15cqw;
+  background: var(--stamp);
+  color: #17132c;
+  font: 950 4.25cqw/1 var(--sp-font);
+  clip-path: polygon(0 1.4cqw,1.4cqw 0,calc(100% - 1.4cqw) 0,100% 1.4cqw,100% calc(100% - 1.4cqw),calc(100% - 1.4cqw) 100%,1.4cqw 100%,0 calc(100% - 1.4cqw));
+}

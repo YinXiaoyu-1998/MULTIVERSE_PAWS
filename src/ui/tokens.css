@@ -87,3 +87,21 @@
   --sp-gem-deep: #ed8700;
   --sp-gem-light: #fffd68;
 }
+
+.sp-night {
+  --sp-amber: #ffda86;
+  --sp-glass: #16162aeb;
+  --sp-plum: #312f56;
+  --sp-surface: #1e1e38;
+  --sp-line: #abaef537;
+  --sp-quiet: #acafce;
+  --sp-progress: linear-gradient(90deg,#ff9d47,#ffde76 72%,#fff2b6);
+  --sp-tile: 18px;
+}
+
+.sp-night {
+  --sp-cut-corner: polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px));
+  --sp-brass: linear-gradient(160deg, #fff5b7, #ffca48 35%, #b1530b 62%, #ffe692);
+  --sp-obsidian: linear-gradient(180deg, #29283d, #151521);
+  --sp-settle: cubic-bezier(.16,1,.3,1);
+}

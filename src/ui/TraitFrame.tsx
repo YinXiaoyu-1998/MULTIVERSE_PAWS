@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { cardGeometry } from './geometry'
 
-const { width: w, height: h } = cardGeometry
+const { width: w, height: h, ratio } = cardGeometry
 
 export type FrameRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR'
 export type Trait = '圣杯' | '权杖' | '长剑' | '星币'
@@ -178,7 +178,7 @@ export function TraitFrame({ rarity, traits = [], foil = false, children }: Trai
           'var(--sp-metal)',
         ]
   return (
-    <div className="sp-trait-frame" data-rarity={rarity} style={{ aspectRatio: cardGeometry.ratio }}>
+    <div className="sp-trait-frame" data-rarity={rarity} style={{ aspectRatio: ratio }}>
       <div className={foil ? 'sp-artwork sp-foil' : 'sp-artwork'}>{children}</div>
       <svg
         viewBox={`0 0 ${w} ${h}`}
@@ -215,7 +215,7 @@ export function TraitFrame({ rarity, traits = [], foil = false, children }: Trai
         </g>
         <Rank rarity={rarity} metal={metal} ink={`url(#${id}-ink)`} />
         <Relief traits={traits} metal={metal} />
-        <g transform={`translate(${w} ${h}) rotate(180)`}>
+        <g transform={`translate(${w} ${h}) rotate(180) scale(.74)`}>
           <Relief metal={metal} />
         </g>
         <g fill={metal} stroke="var(--sp-outline)" strokeWidth="1">

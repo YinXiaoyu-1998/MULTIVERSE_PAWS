@@ -5,8 +5,13 @@ import { gradient, pixels, random, surface, type Context } from './pixel'
 type Series = (typeof packs)[number]['id']
 type Ink = string | CanvasGradient
 
-// One master per expansion. Keep the lettering inside the central band shared
-// by the album title page and the cropped print between the wrapper seals.
+// Keep each original 180 × 200 composition at its natural scale. Extend the
+// scenery above and below it for the taller album page and wrapper print.
+const artWidth = 180
+const artHeight = Math.round(artWidth / cardGeometry.ratio)
+const artTop = -Math.floor((artHeight - 200) / 2)
+const artBottom = artTop + artHeight
+
 function polygon(ctx: Context, ink: Ink, ...points: number[]) {
   ctx.beginPath()
   ctx.moveTo(points[0], points[1])
@@ -41,10 +46,10 @@ function nightCity(ctx: Context) {
   const rand = random(2077)
   const ink = '#110f22'
   const cyan = '#00f1fa'
-  box(gradient(ctx, 0, 135, '#ffad12', '#fff308', '#fff309', '#ffbe11'), 0, 0, 180, 200)
+  box(gradient(ctx, artTop, 135, '#ffad12', '#fff308', '#fff309', '#ffbe11'), 0, artTop, artWidth, artHeight)
   for (let i = 0; i < 35; i++) {
     const x = rand() * 180
-    box('#ff820456', x, rand() * 130, 5 + rand() * 50, 1)
+    box('#ff820456', x, artTop + rand() * (130 - artTop), 5 + rand() * 50, 1)
   }
   for (let i = 0; i < 2; i++) {
     for (let x = -1; x < 180;) {
@@ -58,7 +63,7 @@ function nightCity(ctx: Context) {
       x += w + rand() * 3
     }
   }
-  box(ink, 0, 151, 180, 49)
+  box(ink, 0, 151, artWidth, artBottom - 151)
   for (const x of [9, 154]) {
     for (let k = 0; k < 4; k++) path(ink, 1, x + k * 4, 42, x + k * 4 - 3, 47)
   }
@@ -83,9 +88,9 @@ function nightCity(ctx: Context) {
 function comics(ctx: Context) {
   const { box, oval, star } = pixels(ctx)
   const black = '#160f29'
-  box(gradient(ctx, 0, 180, '#350c32', '#ea1336', '#c90929', '#340625'), 0, 0, 180, 200)
-  for (let y = 0; y < 200; y += 5)
-    for (let x = y % 2 * 2; x < 180; x += 5) oval('#37072c75', x, y, 1)
+  box(gradient(ctx, artTop, artBottom, '#350c32', '#ea1336', '#c90929', '#340625'), 0, artTop, artWidth, artHeight)
+  for (let y = artTop; y < artBottom; y += 5)
+    for (let x = Math.abs(y % 2) * 2; x < artWidth; x += 5) oval('#37072c75', x, y, 1)
   ctx.save()
   ctx.translate(90, 90)
   const rand = random(12)
@@ -119,13 +124,13 @@ function comics(ctx: Context) {
 function voyage(ctx: Context) {
   const { box, oval, path, star } = pixels(ctx)
   const navy = '#071f4c'
-  box(gradient(ctx, 0, 135, '#0043a1', '#41d9fc', '#fff3c6'), 0, 0, 180, 200)
+  box(gradient(ctx, artTop, 135, '#0043a1', '#41d9fc', '#fff3c6'), 0, artTop, artWidth, artHeight)
   for (const x of [5, 159]) {
     oval('#b0e9ff', x, 67, 35, 10)
     oval('#fffde6', x + 9, 55, 18, 17)
     oval('#fffde6', x - 8, 63, 28, 8)
   }
-  for (let y = 109; y < 200; y += 12) {
+  for (let y = 109; y < artBottom; y += 12) {
     box('#005da9', 0, y, 180, 12)
     for (let x = 0; x < 180; x++) {
       const top = y + Math.sin(x / 7 + y) * 3
@@ -165,7 +170,8 @@ function voyage(ctx: Context) {
 function vortex(ctx: Context) {
   const { box, oval, path } = pixels(ctx)
   const ink = '#19133d'
-  box(gradient(ctx, 0, 176, '#e31d17', '#ff9c18', '#ffd45e', '#d32218', '#361437'), 0, 0, 180, 200)
+  const sky = gradient(ctx, artTop, artBottom, '#e31d17', '#ff9c18', '#ffd45e', '#d32218', '#361437')
+  box(sky, 0, artTop, artWidth, artHeight)
   oval('#fff1ae', 90, 81, 55)
   for (let x = 0; x < 180; x += 9) {
     const y = 129 + 6 * Math.sin(x * 0.35)
@@ -202,9 +208,9 @@ function vortex(ctx: Context) {
 function bizarre(ctx: Context) {
   const { box, star, oval } = pixels(ctx)
   const ink = '#240a42'
-  box(gradient(ctx, 0, 185, '#18074a', '#912fb5', '#e552ae', '#260853'), 0, 0, 180, 200)
-  for (let y = -10; y <= 210; y += 22) {
-    for (let x = (y % 44 === 12 ? 0 : 17); x < 200; x += 34)
+  box(gradient(ctx, artTop, artBottom, '#18074a', '#912fb5', '#e552ae', '#260853'), 0, artTop, artWidth, artHeight)
+  for (let y = 12 + Math.floor((artTop - 12) / 22) * 22; y <= artBottom + 21; y += 22) {
+    for (let x = ((y - 12) % 44 === 0 ? 0 : 17); x < 200; x += 34)
       polygon(ctx, '#24083f69', x, y - 21, x + 16, y, x, y + 21, x - 16, y)
   }
   for (const side of [-1, 1]) {
@@ -251,12 +257,14 @@ export function seriesArt(id: Series) {
   if (existing) return existing
   const { width, height } = cardGeometry
   const ctx = surface(width * 3, height * 3)
-  ctx.scale(ctx.canvas.width / 180, ctx.canvas.height / 200)
+  const scale = ctx.canvas.width / artWidth
+  ctx.scale(scale, scale)
+  ctx.translate(0, -artTop)
   ctx.save()
   covers[id](ctx)
   ctx.restore()
-  ctx.fillStyle = gradient(ctx, 127, 180, '#06051c00', '#06051cd4', '#06051cfa')
-  ctx.fillRect(0, 127, 180, 73)
+  ctx.fillStyle = gradient(ctx, 127, artBottom - 28, '#06051c00', '#06051cd4', '#06051cfa')
+  ctx.fillRect(0, 127, artWidth, artBottom - 127)
   cached.set(id, ctx.canvas)
   return ctx.canvas
 }

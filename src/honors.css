@@ -1,0 +1,272 @@
+.honor-room, .collector-info {
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+  --honor-cut: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
+    calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.honor-room summary, .collector-pool summary {
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+:is(.honor-room, .collector-pool) summary::-webkit-details-marker { display: none; }
+:is(.honor-room, .collector-info) :is(summary, button, select):focus-visible {
+  outline: 2px solid var(--sp-focus);
+  outline-offset: -2px;
+}
+:is(.honor-track, .collector-pool) summary > svg { transition: transform .18s ease-out; }
+:is(.honor-track, .collector-pool)[open] summary > svg { transform: rotate(180deg); }
+
+/* The gold cup sits between the two branches, above the hanging pennants. */
+.honor-laurel {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(74px, 23cqw, 128px);
+  color: var(--gold);
+}
+.honor-laurel > svg { grid-area: 1 / 1; width: 100%; }
+.honor-laurel > .prize-cup { width: 46%; align-self: start; }
+.honor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px;
+  background: var(--sp-surface);
+  border-block: 1px solid var(--edge);
+}
+.honor-tabs button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  color: var(--sp-muted);
+  font-size: 15px;
+  font-weight: 700;
+  transition: color .15s;
+}
+.honor-tabs [aria-pressed='true'] {
+  color: #241e50;
+  background: var(--sp-progress);
+  clip-path: var(--honor-cut);
+}
+.honor-roll {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 3cqw;
+  background: var(--sp-glass);
+}
+.honor-track {
+  border-bottom: 1px solid var(--edge);
+  scroll-margin-block-start: 54px;
+}
+.honor-track summary {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: clamp(9px, 1.5cqw, 16px);
+  padding: 0 clamp(8px, 1.6cqw, 18px);
+  color: var(--sp-muted);
+  transition: background-color .2s;
+}
+.honor-goal {
+  display: grid;
+  gap: 4px;
+  padding-block: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.honor-goal > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.honor-goal strong {
+  color: var(--sp-ink);
+  font-size: clamp(16px, 2cqw, 18px);
+  overflow-wrap: anywhere;
+}
+.honor-goal b { white-space: nowrap; }
+.honor-goal > :first-child b { color: var(--gold); }
+.honor-goal .xp-meter i { background: linear-gradient(90deg, #8271f4, #8dedff); }
+.honor-track[data-complete='true'] .xp-meter i { background: var(--sp-progress); }
+.honor-pennant {
+  --pennant: polygon(0 0, 100% 0, 100% 83%, 50% 100%, 0 83%);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  align-self: start;
+  position: relative;
+  isolation: isolate;
+  padding: 9px 0 21px;
+  gap: 7px;
+  background: var(--sp-line);
+  clip-path: var(--pennant);
+  transform-origin: top;
+  transition: transform .22s ease-out;
+}
+.honor-pennant::before {
+  content: '';
+  position: absolute;
+  inset: 2px 2px 3px;
+  background: linear-gradient(var(--sp-plum), var(--sp-surface));
+  clip-path: var(--pennant);
+  z-index: -1;
+}
+.honor-pennant > :is(svg, b) {
+  height: 36px;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+.honor-track[data-earned='true'] .honor-pennant { background: var(--sp-progress); }
+.honor-track[data-earned='true'] .honor-pennant::before { background: linear-gradient(#6b52ce, var(--sp-plum)); }
+.honor-gems { display: flex; justify-content: center; gap: 3px; width: 52px; }
+.honor-gems i, .honor-steps i {
+  width: 5px;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  background: #8286b0;
+}
+.honor-gems [data-earned='true'] { background: var(--gold); }
+.honor-track[open] { background: var(--sp-surface); }
+.honor-track[open] summary > svg { color: var(--gold); }
+.honor-track[open] .honor-pennant { transform: scaleY(1.08); }
+.honor-steps {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 8px 14px;
+  row-gap: 12px;
+}
+.honor-steps > span {
+  flex: 1 0 46px;
+  display: grid;
+  grid-template-rows: 14px auto auto;
+  place-items: center;
+  gap: 3px;
+  color: var(--sp-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  background: linear-gradient(var(--edge), var(--edge)) center 6px / 100% 2px no-repeat;
+}
+.honor-steps b { font-size: 15px; }
+.honor-steps [data-earned='true'] { color: var(--gold); }
+.honor-steps [aria-current] { color: var(--sp-ink); }
+.honor-steps [aria-current] i { width: 8px; background: #8dedff; }
+@container (max-width: 719px) {
+  .honor-roll { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 560px) {
+  .honor-tabs button { flex-basis: 19%; font-size: 14px; }
+  .honor-track { scroll-margin-block-start: 98px; }
+  .honor-track summary { grid-template-columns: 56px minmax(0, 1fr) 18px; }
+}
+
+/* Level and odds share the sheet's single scrolling surface. */
+.collector-info { overflow-wrap: anywhere; }
+.collector-level, .collector-points, .collector-picker, .collector-pool summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.collector-level > div { flex: 1; }
+.collector-level button {
+  width: 26%;
+  min-width: 76px;
+  min-height: 80px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--sp-plum), var(--sp-surface));
+  clip-path: var(--honor-cut);
+}
+.collector-level button .loot-chest { width: 48px; height: 42px; transition: transform .18s ease-out; }
+.collector-points { flex-wrap: wrap; gap: 2px 6px; font-size: 14px; font-weight: 700; }
+.collector-points strong { font-size: clamp(24px, 7cqw, 32px); color: var(--gold); }
+.collector-level .xp-meter { margin: 7px 0; height: 9px; }
+.collector-info p { line-height: 1.55; font-size: 14px; color: var(--sp-muted); }
+.collector-record, .collector-xp {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin: 16px 0 10px;
+  text-align: center;
+  font-size: 14px;
+}
+.collector-record span { display: grid; gap: 2px; color: var(--sp-muted); }
+.collector-record b { color: var(--sp-ink); font-size: 17px; }
+.collector-record button {
+  flex-direction: column;
+  gap: 4px;
+  color: var(--gold);
+  font-weight: 700;
+  min-height: 44px;
+}
+.collector-record button svg { width: 18px; height: 18px; }
+.collector-odds, .collector-series, .collector-xp { border-top: 1px solid var(--edge); padding-top: 14px; }
+.collector-odds, .collector-series { margin-top: 15px; }
+.collector-odds + :is(.collector-series, .collector-xp) { margin-top: 0; }
+.collector-info h3 { font-size: clamp(16px, 5cqw, 18px); }
+.collector-series > div { display: flex; justify-content: space-between; margin: 9px 0; font-size: 16px; }
+.collector-picker label { position: relative; }
+.collector-picker select {
+  appearance: none;
+  cursor: pointer;
+  color-scheme: dark;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 36px 0 14px;
+  color: var(--gold);
+  border: 1px solid var(--edge);
+  background: var(--sp-plum);
+}
+.collector-picker svg { position: absolute; top: calc(50% - 8px); right: 10px; pointer-events: none; color: var(--gold); }
+.collector-compare {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 5%;
+  align-items: center;
+  padding: 10px 0;
+}
+.collector-compare .reward-print { width: 93%; justify-self: center; }
+.collector-compare table { border-collapse: collapse; table-layout: fixed; font-size: clamp(14px, 4cqw, 16px); }
+.collector-compare :is(th, td) { padding-block: 5px; text-align: right; }
+.collector-compare thead { color: var(--sp-muted); font-size: 14px; border-bottom: 1px solid var(--edge); }
+.collector-compare th:first-child { width: 23%; text-align: left; }
+.collector-compare :is(th, td):last-child { color: var(--gold); font-weight: 700; }
+.collector-odds strong { color: var(--sp-ink); }
+.collector-pool summary { color: var(--gold); font-size: 15px; font-weight: 700; min-height: 48px; }
+.collector-pool p { display: grid; grid-template-columns: 38px 1fr; gap: 4px; margin: 0 0 12px; }
+.collector-xp span { display: grid; gap: 4px; }
+.collector-xp b { font-size: 17px; }
+@container (max-width: 305px) {
+  .collector-level p { font-size: 13px; }
+  .collector-picker { flex-wrap: wrap; }
+  .collector-compare { grid-template-columns: 22% minmax(0, 1fr); gap: 3%; }
+}
+
+@media (hover: hover) {
+  .honor-tabs [aria-pressed='false']:hover, .collector-record button:hover { color: var(--sp-ink); }
+  .honor-track summary:hover { background: var(--sp-line); }
+  .collector-level button:hover .loot-chest { transform: translateY(-3px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .honor-laurel > svg:first-child { animation: sp-unfurl .55s cubic-bezier(.16, 1, .3, 1); }
+  .collector-compare .reward-print { animation: sp-show-print .35s cubic-bezier(.16, 1, .3, 1); }
+}
+@keyframes sp-unfurl {
+  from { clip-path: inset(0 40%); }
+  to { clip-path: inset(0); }
+}
+@keyframes sp-show-print {
+  from { transform: translateY(6px) rotate(4deg) scale(.92); opacity: .65; }
+}

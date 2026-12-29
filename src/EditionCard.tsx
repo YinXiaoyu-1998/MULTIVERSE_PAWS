@@ -1,17 +1,23 @@
 import { useState, type ReactNode } from 'react'
 import { Rotate3d, X, Zap } from 'lucide-react'
-import { CardInspector, RoundButton, TraitFrame, TraitGem, cardGeometry } from './ui'
+import { CardInspector, RoundButton, TraitGem, cardGeometry } from './ui'
+import { ProfileFace } from './ProfileFace'
 import { PortraitArtwork } from './PortraitStudy'
 import type { Card } from './editions'
 
 export const reveals = { N: 'flip', R: 'flip', SR: 'foil', SSR: 'foil', UR: 'foil' } as const
 const signature = { pose: 'signature' } as const
 
-export function Face({ card, still = false, perform = false }: { card: Card; still?: boolean; perform?: boolean }) {
+export function Face({ card, still = false, perform = false, foil = reveals[card.rank] === 'foil' }: {
+  card: Card
+  still?: boolean
+  perform?: boolean
+  foil?: boolean
+}) {
   return (
-    <TraitFrame rarity={card.rank} traits={card.traits} foil={!still && reveals[card.rank] === 'foil'}>
+    <ProfileFace card={card} foil={!still && foil}>
       <PortraitArtwork card={card.portrait} reduced={still} playback={perform ? signature : undefined} decorative />
-    </TraitFrame>
+    </ProfileFace>
   )
 }
 

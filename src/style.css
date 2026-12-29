@@ -147,17 +147,3 @@ h1 {
     transition: none !important;
   }
 }
-
-main > .sp-pack-stage {
-  top: min(4.9dvh, 56px);
-}
-@media (max-width: 640px) {
-  main > .sp-pack-stage {
-    top: 3dvh;
-  }
-}
-@media (max-height: 530px) and (orientation: landscape) {
-  main > .sp-pack-stage {
-    top: 0;
-  }
-}

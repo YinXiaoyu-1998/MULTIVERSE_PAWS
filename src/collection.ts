@@ -15,7 +15,7 @@ function cleanIds(value: unknown): number[] {
   return [...new Set(value.filter((id): id is number => typeof id === 'number' && cardIds.has(id)))]
 }
 
-function cleanSave(value: unknown): Save {
+export function cleanSave(value: unknown): Save {
   if (!value || typeof value !== 'object') return emptySave()
   const record = value as Partial<Record<keyof Save, unknown>>
   const owned = cleanIds(record.owned)

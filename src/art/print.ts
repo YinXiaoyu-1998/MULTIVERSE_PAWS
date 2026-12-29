@@ -1,8 +1,10 @@
 import { packs } from '../editions'
+import type { SpecialPack } from '../market'
+import { specialCover, specialInk } from './special'
 import { seriesArt } from './expansions'
 import { pixels, gradient, random, surface, type Context } from './pixel'
 
-import { cardGeometry, packGeometry, wordmark } from '../ui'
+import { packGeometry, wordmark } from '../ui'
 const { width: W, height: H, seam } = packGeometry
 const crimp = 34
 // Keep the printed composition inside the two seal bands. The wrapper height
@@ -11,10 +13,10 @@ const innerTop = seam
 const innerBottom = H - seam
 const innerHeight = innerBottom - innerTop
 const wordmarkY = innerTop + Math.round(innerHeight * 0.11)
-const titleY = innerBottom - 29
+const titleY = innerBottom - Math.round(innerHeight * 0.12)
 const starY = titleY - 14
-const ruleY = innerBottom - 13
-const footY = innerBottom - 8
+const ruleY = titleY + 26
+const footY = ruleY + 6
 
 function brand(ctx: Context, y: number) {
   const { width, loops } = wordmark.full
@@ -39,7 +41,7 @@ function brand(ctx: Context, y: number) {
 
 function printCover(ctx: Context, set: number) {
   const image = seriesArt(packs[set].id)
-  const height = W / cardGeometry.ratio
+  const height = W * image.height / image.width
   ctx.save()
   ctx.beginPath()
   ctx.rect(0, crimp, W, H - crimp * 2)
@@ -48,9 +50,9 @@ function printCover(ctx: Context, set: number) {
   ctx.restore()
 }
 
-function foil(ctx: Context, set: number) {
+function foil(ctx: Context, tones: string[]) {
   const rand = random(6)
-  const [, blue, light] = packs[set].tones
+  const [, blue, light] = tones
   function reflection(vertical: boolean, ...stops: [number, string][]) {
     const overlay = vertical
       ? ctx.createLinearGradient(0, 0, 0, H)
@@ -101,13 +103,13 @@ function foil(ctx: Context, set: number) {
   )
   reflection(
     true,
-    [0.07, '#27114599'],
-    [0.084, '#f0fdff47'],
-    [0.12, '#e3f9ff00'],
-    [0.83, '#09084300'],
-    [0.9, '#dfdfff29'],
-    [0.913, '#05044566'],
-    [0.925, '#c1d9ff88'],
+    [(crimp - 6) / H, '#27114599'],
+    [crimp / H, '#f0fdff47'],
+    [seam / H, '#e3f9ff00'],
+    [1 - 2 * crimp / H, '#09084300'],
+    [1 - (crimp + 5) / H, '#dfdfff29'],
+    [1 - crimp / H, '#05044566'],
+    [1 - (crimp - 5) / H, '#c1d9ff88'],
   )
   for (const y of [0, H - crimp]) {
     ctx.save()
@@ -135,9 +137,16 @@ function foil(ctx: Context, set: number) {
   }
 }
 
-const cached = new Map<number, HTMLCanvasElement>()
-export function wrapper(set: number) {
-  const existing = cached.get(set)
+type Print = number | SpecialPack
+const cached = new Map<string, HTMLCanvasElement>()
+function plate(set: Print) {
+  return typeof set === 'number'
+    ? { ...packs[set], key: 'series:' + packs[set].id, size: 5, seed: set }
+    : { ...set, key: 'special:' + set.id, tones: specialInk(set.motif), english: set.name, seed: set.id.length }
+}
+export function wrapper(set: Print) {
+  const pack = plate(set)
+  const existing = cached.get(pack.key)
   if (existing) return existing
   const ctx = surface(W * 2, H * 2)
   ctx.scale(2, 2)
@@ -154,42 +163,44 @@ export function wrapper(set: number) {
   ctx.lineTo(0, H - 3.2)
   ctx.closePath()
   ctx.clip()
-  printCover(ctx, set)
+  if (typeof set === 'number') printCover(ctx, set)
+  else specialCover(ctx, set.motif, W, H)
   ctx.save()
   ctx.translate(W / 2, wordmarkY)
-  ctx.scale(0.58, 0.58)
+  ctx.scale(0.78, 0.78)
   ctx.translate(-W / 2, 0)
   brand(ctx, 0)
   ctx.restore()
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
-  ctx.font = '1000 29px "PingFang SC","Microsoft YaHei",sans-serif'
+  ctx.font = '900 29px "PingFang SC","Microsoft YaHei",sans-serif'
   ctx.letterSpacing = '2px'
   ctx.strokeStyle = '#170b54'
   ctx.lineWidth = 6
-  ctx.strokeText(packs[set].name, W / 2, titleY + 2, W - 92)
+  ctx.strokeText(pack.name, W / 2, titleY + 2, W - 92)
   ctx.fillStyle = '#fffbea'
   ctx.lineWidth = 1
   ctx.strokeStyle = '#fffbea'
-  ctx.strokeText(packs[set].name, W / 2, titleY, W - 92)
-  ctx.fillText(packs[set].name, W / 2, titleY, W - 92)
+  ctx.strokeText(pack.name, W / 2, titleY, W - 92)
+  ctx.fillText(pack.name, W / 2, titleY, W - 92)
   const { star, box } = pixels(ctx)
   for (const x of [30, W - 30]) star('#ffdc59', x, starY, 8)
   box('#ffec95', 68, ruleY, 41, 1)
   box('#ffec95', 211, ruleY, 41, 1)
   ctx.letterSpacing = '2px'
-  ctx.font = 'bold 13px system-ui,sans-serif'
+  ctx.font = 'bold 16px system-ui,sans-serif'
   ctx.fillStyle = '#fff'
-  ctx.fillText('5 张卡牌', 161, footY)
-  foil(ctx, set)
-  cached.set(set, ctx.canvas)
+  ctx.fillText(pack.size + ' 张卡牌', W / 2, footY)
+  foil(ctx, pack.tones)
+  cached.set(pack.key, ctx.canvas)
   return ctx.canvas
 }
 
-export function wrapperBack(set: number) {
+export function wrapperBack(set: Print) {
+  const pack = plate(set)
   const ctx = surface(W, H)
   ctx.drawImage(wrapper(set), 0, 0, W, H)
-  const [dark, mid, light] = packs[set].tones
+  const [dark, mid, light] = pack.tones
   ctx.fillStyle = gradient(ctx, crimp, H - crimp, mid, dark, light)
   ctx.fillRect(0, crimp, W, H - 2 * crimp)
   const fold = ctx.createLinearGradient(117, 0, 166, 0)
@@ -205,9 +216,9 @@ export function wrapperBack(set: number) {
   ctx.fillRect(40, panelTop, 240, 132)
   ctx.fillStyle = dark
   ctx.font = 'bold 15px monospace'
-  ctx.fillText(packs[set].english, 54, panelTop + 29, 212)
-  const rand = random(set)
+  ctx.fillText(pack.english, 54, panelTop + 29, 212)
+  const rand = random(pack.seed)
   for (let i = 54; i < 262; i += 4) ctx.fillRect(i, panelTop + 50, rand() > 0.6 ? 3 : 1, 60)
-  foil(ctx, set)
+  foil(ctx, pack.tones)
   return ctx.canvas
 }

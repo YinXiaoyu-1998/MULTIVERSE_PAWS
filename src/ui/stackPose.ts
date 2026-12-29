@@ -1,3 +1,4 @@
+import { cardGeometry } from './geometry'
 import { random } from './random'
 
 function clamp01(value: number) {
@@ -13,6 +14,8 @@ export function stackPose(index: number, seed: number): { x: number; y: number; 
   const magnitude = i % 4 === anchor ? 5.6 + next() * 2 : 2.2 + next() * 2.4
   const angle = sign * magnitude
   const x = (next() * 2 - 1) * 3
-  const y = -1.6 + next() * 3.6
+  // translateY uses a percentage of the height. Keep the scattered edges
+  // measured in card widths even on the full-length print.
+  const y = (-1.6 + next() * 3.6) * cardGeometry.ratio
   return { x, y, angle }
 }

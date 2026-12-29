@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { portraitPixels, type PortraitPixels } from '../../../../src/art/portraitPixels.ts'
-import { cardGeometry } from '../../../../src/ui/geometry.ts'
+import { portraitWidth, portraitHeight, portraitPixels, type PortraitPixels } from '../../../../src/art/portraitPixels.ts'
 
 type Draw = (p: PortraitPixels, action: string, frame: number) => void
 
@@ -38,7 +37,9 @@ export function checkPoses(draw: Draw, action: string, frames: number) {
   for (let frame = 0; frame < frames; frame++) {
     const p = portraitPixels()
     draw(p, action, frame)
-    if (p.width * cardGeometry.height !== p.height * cardGeometry.width) throw Error('画布与卡框比例不同')
+    // The illustration fills the upper window of a taller printed card.
+    if (p.width !== portraitWidth || p.height !== portraitHeight || p.data.length !== portraitWidth * portraitHeight * 4)
+      throw Error('画布与原画规格不同')
     if (!p.data.some((v, i) => i % 4 === 3 && v)) throw Error(`${action} 第 ${frame} 帧全透明`)
     const repeat = portraitPixels()
     draw(repeat, action, frame)

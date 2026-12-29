@@ -1,3 +1,10 @@
+import { packGeometry } from './tear'
+
+// Leave room for the entire arc on both sides. The emitter sits at the
+// bottom edge of this layer regardless of the height of the print.
+const reach = 240
+export const sprayBounds = { width: packGeometry.width + 2 * reach, height: reach, inset: reach }
+
 // Distances are in the wrapper's design units from packGeometry. The emitter is y=0.
 // Each tear owns its own clock and particles. A stationary pointer only fixes
 // the width of the emitter, never the age of the particles.
@@ -147,8 +154,8 @@ export function paintFountain(
   ctx.clearRect(0, 0, width, height)
   if (cut <= 0 || opacity <= 0) return
   ctx.save()
-  ctx.scale(2, 2)
-  ctx.translate(240, 240)
+  ctx.scale(width / sprayBounds.width, height / sprayBounds.height)
+  ctx.translate(sprayBounds.inset, sprayBounds.height)
   const { glow, shape } = emitter.style
   ctx.globalAlpha = opacity
   ctx.save()

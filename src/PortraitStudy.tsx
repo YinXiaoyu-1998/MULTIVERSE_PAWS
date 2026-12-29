@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Frame, Image, Maximize2, Play, Square, X, Zap } from 'lucide-react'
-import { motion, RoundButton, TraitFrame } from './ui'
+import { motion, RoundButton } from './ui'
 import { portraitHeight, portraitPixels, portraitWidth } from './art/portraitPixels'
 import { portraitSeries, type StudyCard } from './art/portraits'
 import type { FrameChoice } from './previewCards'
+import { printedCard } from './editions'
+import { ProfileFace } from './ProfileFace'
 
 type Playback = { pose: 'idle' | 'signature' | 'still' }
 const idlePlayback: Playback = { pose: 'idle' }
@@ -139,7 +141,7 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
         <ChevronLeft aria-hidden />
       </RoundButton>
       <div aria-live="polite">
-        <h3>{card.name}</h3>
+        {raw && <h3>{card.name}</h3>}
         <span>
           {index + 1} / {cards.length} · {card.gesture}
         </span>
@@ -186,7 +188,8 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
   )
 
   return (
-    <section className="portrait-demo" aria-label="角色立绘">
+    <section className="portrait-demo" aria-label="角色立绘"
+      style={{ '--portrait-ratio': portraitWidth / portraitHeight } as React.CSSProperties}>
       <div className="portrait-stage">
         <button
           type="button"
@@ -197,9 +200,9 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
           aria-haspopup="dialog"
           onClick={() => setZoom(true)}
         >
-          <TraitFrame {...choice}>
+          <ProfileFace card={printedCard(card)} frame={choice} raw={raw}>
             <PortraitArtwork card={card} playback={playback} reduced={reduced} mirror={mirror} />
-          </TraitFrame>
+          </ProfileFace>
           <span className="portrait-expand">
             <Maximize2 aria-hidden />
           </span>
@@ -267,7 +270,7 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
               <X aria-hidden />
             </RoundButton>
             <div className="frame-hero" data-raw={raw}>
-              <TraitFrame {...choice}>
+              <ProfileFace card={printedCard(card)} frame={choice} raw={raw}>
                 <canvas
                   ref={enlarged}
                   width={portraitWidth}
@@ -275,7 +278,7 @@ export function PortraitStudy({ choice, reduced, children }: StudyProps) {
                   role="img"
                   aria-label={card.name + '放大像素立绘'}
                 />
-              </TraitFrame>
+              </ProfileFace>
             </div>
             {navigation}
             {description}

@@ -1,3 +1,6 @@
+import { ProfileFace } from './ProfileFace'
+import { printedCard } from './editions'
+import { ProfileGallery } from './ProfileGallery'
 import { Catalog, CoverGallery } from './EditionGallery'
 import { packPrints } from './Pack'
 import { sky } from './art/scenery'
@@ -7,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   GalleryVerticalEnd,
+  IdCard,
   LibraryBig,
   Layers3,
   PackageOpen,
@@ -57,6 +61,11 @@ const sections = [
     info: '按作品、稀有度和花色筛选正式卡片。点开后可旋转、翻面或播放招牌动作。',
   },
   {
+    name: '卡面',
+    icon: IdCard,
+    info: '点卡放大，用左右键浏览正式卡面。五维和技能等级随角色固定。',
+  },
+  {
     name: '卡堆',
     icon: Layers3,
     info: '向任意方向拖到半张卡宽即可移走。点按也能切换，重新演示可换一种堆叠。',
@@ -94,9 +103,9 @@ function SampleCard({
   foil = false,
 }: PreviewProps & { sample: PreviewCard; foil?: boolean }) {
   return (
-    <TraitFrame rarity={sample.rarity} traits={sample.traits} foil={foil}>
+    <ProfileFace card={printedCard(sample.portrait)} frame={sample} foil={foil}>
       <PortraitArtwork card={sample.portrait} reduced={reduced} />
-    </TraitFrame>
+    </ProfileFace>
   )
 }
 
@@ -248,7 +257,7 @@ const effects = [
 ] as const
 
 function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => void; initial: number }) {
-  const prints = useMemo(packPrints, [])
+  const prints = useMemo(() => packPrints().map((print, i) => ({ ...print, quantity: i ? i : Infinity })), [])
   const [selected, choose] = useState(initial)
   const [effect, setEffect] = useState<number | null>(null)
   const active = effect ?? effects.findIndex(([, style]) => style === prints[selected].effect)
@@ -263,6 +272,7 @@ function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => v
           i === selected ? { ...print, effect: effects[active][1] } : print,
         )}
         selected={selected}
+        caption={<strong>{prints[selected].label}</strong>}
         onSelect={(i) => {
           choose(i)
           setEffect(null)
@@ -425,8 +435,9 @@ function FrameOptions({
   )
 }
 
-const links = ['#covers', '#catalog', '#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
+const links = ['#covers', '#catalog', '#profiles', '#stack', '#pack', '#reveal', '#binder', '#controls', '#frame', '#portrait', '#back']
 function currentPage() {
+  if (document.documentElement.hasAttribute('data-profile-library')) return links.indexOf('#profiles')
   const hash = window.location.hash
   const index = links.indexOf(hash === '#portraits' ? '#portrait' : hash)
   return index < 0 ? links.indexOf('#stack') : index
@@ -438,7 +449,7 @@ export function Gallery() {
   const [fitting, setFitting] = useState(initialFrame)
   const active = links[page]
   const [series, selectSeries] = useState<number>()
-  const night = ['#pack', '#covers', '#catalog', '#binder', '#stack'].includes(active)
+  const night = ['#pack', '#covers', '#catalog', '#profiles', '#binder', '#stack'].includes(active)
   const [version, reset] = useState(0)
   const [event, report] = useState('')
   const [simple, toggle] = useState(false)
@@ -462,7 +473,7 @@ export function Gallery() {
     replay()
   }
   return (
-    <div className="gallery">
+    <div className="gallery" style={{ '--sp-card-ratio': cardGeometry.ratio } as React.CSSProperties}>
       <aside>
         <h1>
           <Component />
@@ -509,6 +520,7 @@ export function Gallery() {
             browse={(i) => choose(links.indexOf('#catalog'), i)}
           />
         )}
+        {active === '#profiles' && <ProfileGallery reduced={reduced} />}
         {active === '#catalog' && <Catalog initial={series} reduced={reduced} />}
         {active === '#stack' && <StackDemo reduced={reduced} report={report} replay={replay} />}
         {active === '#pack' && <TearDemo initial={series ?? 0} reduced={reduced} opened={() => report('已撕开 · 自动复位')} />}

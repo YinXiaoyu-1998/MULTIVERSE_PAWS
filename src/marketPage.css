@@ -1,0 +1,218 @@
+.market-page, .bag-page { container-type: inline-size; }
+.page-title.shop-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 22px;
+}
+.shop-bar p { grid-area: 2 / 1; }
+.market-time {
+  grid-area: 1 / 2 / 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sp-amber);
+  font-size: 19px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.shop-all {
+  grid-area: 1 / 3 / 3;
+  min-width: 142px;
+}
+.bag-page .page-title button { min-height: 46px; }
+.bag-page .page-title .loot-chest { width: 31px; height: auto; }
+
+/* Packs share a single ledge across each row, including partial inventory rows. */
+.supply-grid {
+  --columns: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: clamp(16px, 3cqi, 30px);
+}
+.supply {
+  flex: 1 0 calc(100% / var(--columns) - 1px);
+  max-width: 212px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.item-art {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.item-art:focus-visible { outline-offset: -2px; }
+.supply .item-art {
+  padding: 13px 0 17px;
+  background: radial-gradient(ellipse at 50% 84%, var(--mist), transparent 68%);
+}
+.supply .item-art::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 16px;
+  background: linear-gradient(var(--sp-plum) 0 2px, var(--sp-base-rim) 2px 6px, var(--sp-amber) 6px 8px,
+    var(--sp-gold) 8px 10px, var(--sp-plum) 10px 14px, #120b25 14px);
+}
+.supply .reward-print {
+  width: min(65%, clamp(52px, 13.8cqh, 108px));
+  transform: rotate(-4deg);
+  transform-origin: 50% 86%;
+}
+.item-art > svg {
+  position: absolute;
+  right: 5%;
+  top: 4%;
+  width: 17px;
+  height: 17px;
+  color: var(--sp-muted);
+}
+.item-art b {
+  position: absolute;
+  right: 6%;
+  bottom: 16px;
+  padding: 1px 7px;
+  max-width: 88%;
+  overflow-wrap: anywhere;
+  background: var(--sp-glass);
+  color: var(--sp-amber);
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 800;
+  border: 1px solid var(--sp-amber);
+}
+.item-text h3 {
+  font-size: 18px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.item-text small {
+  color: var(--tone);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.item-text p {
+  margin-top: 4px;
+  color: var(--sp-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.supply .item-text {
+  padding: 9px 6px 11px;
+  text-shadow: 0 2px 4px #120b25;
+}
+.supply .take {
+  margin-top: auto;
+  padding-inline: 4px;
+  width: min(84%, 128px);
+  min-height: 44px;
+  color: var(--sp-amber);
+  font-size: 16px;
+}
+.supply .take:disabled {
+  background: var(--sp-glass);
+  border-color: var(--sp-line);
+  color: var(--sp-muted);
+  box-shadow: none;
+}
+.supply[data-taken="true"] .reward-print {
+  opacity: .58;
+  transform: scale(.91);
+}
+
+.milestone {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: clamp(18px, 3dvh, 32px);
+  padding: 8px 24px 8px 12px;
+}
+.milestone::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(100deg, var(--mist), transparent 64%), var(--sp-glass);
+  border-block: 2px solid var(--tone);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px),
+    calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+.milestone .item-art { flex: 0 0 clamp(66px, 12cqh, 100px); }
+.milestone .item-art > svg { right: -3px; }
+.milestone .item-text { flex: 1; }
+.milestone h3 { color: var(--tone); font-size: 21px; }
+.milestone .gold-action:disabled { color: var(--tone); }
+
+.market-locked, .bag-page .empty-page {
+  text-align: center;
+  text-wrap: balance;
+  padding-block: clamp(18px, 12cqh, 100px);
+}
+.bag-page .empty-page > .loot-chest {
+  width: clamp(88px, 21cqh, 144px);
+  height: auto;
+  filter: drop-shadow(0 10px 8px #120b2599);
+}
+.bag-page .empty-page h3 { font-size: 24px; }
+.market-preview {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 36px;
+}
+.market-preview .reward-print { width: min(28%, clamp(65px, 16cqh, 120px)); }
+.market-preview .reward-print:first-child { transform: translate(19%, 8%) rotate(-17deg); }
+.market-preview .reward-print:last-child { transform: translate(-19%, 8%) rotate(17deg); }
+.market-preview .reward-print:nth-child(2) { transform: translateY(-4%); z-index: 1; }
+
+@container (max-width: 669px) {
+  .supply-grid { --columns: 3; }
+  .supply .reward-print { width: min(65%, clamp(49px, 9.5cqh, 98px)); }
+  .page-title.shop-bar {
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+  .shop-all { grid-area: 1 / 2; min-width: 112px; }
+  .market-time { grid-area: 2 / 2; justify-self: end; font-size: 16px; gap: 4px; }
+  .shop-bar p { font-size: 13px; margin: 0; }
+  .milestone { gap: 9px; padding: 10px; }
+  .milestone h3 { font-size: 18px; }
+  .milestone .item-art { flex-basis: 64px; }
+  .milestone .item-art > svg { right: -5px; }
+}
+@container (max-width: 810px) {
+  .supply .item-art { padding: 9px 0 14px; }
+  .supply .item-art > svg { right: 3%; top: 0; width: 16px; height: 16px; }
+  .supply .item-text { padding: 6px 4px 8px; }
+  .supply h3, .supply .take { font-size: 15px; }
+  .supply small, .supply p { font-size: 13px; }
+  .supply .take { gap: 3px; }
+}
+@container (max-width: 339px) {
+  .milestone { flex-wrap: wrap; }
+  .milestone .gold-action { width: 100%; }
+  .shop-bar h2 { display: grid; }
+}
+@container (max-width: 314px) {
+  .supply-grid { --columns: 2; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .supply:nth-child(3n+2) { --delay: 45ms; }
+  .supply:nth-child(3n) { --delay: 90ms; }
+  .supply .reward-print { animation: stock-shelf .38s cubic-bezier(.16, 1, .3, 1) var(--delay, 0ms) backwards; }
+  @keyframes stock-shelf {
+    from { translate: 0 -14px; opacity: .62; }
+  }
+  .item-art .reward-print { transition: opacity .22s, transform .24s cubic-bezier(.16, 1, .3, 1); }
+  .item-art:focus-visible .reward-print { transform: translateY(-5%) rotate(0deg); }
+  @media (hover: hover) {
+    .item-art:hover .reward-print { transform: translateY(-5%) rotate(0deg); }
+  }
+  .item-art:active .reward-print { transform: translateY(1%) scale(.96); }
+}

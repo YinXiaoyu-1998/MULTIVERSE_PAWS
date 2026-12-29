@@ -93,8 +93,8 @@ function Sequence<T>({
       reduced ? motion.card.readyReduced : timing.delay + timing.duration + timing.settle,
     )
     return () => {
-      clearTimeout(cue)
-      clearTimeout(unlock)
+      window.clearTimeout(cue)
+      window.clearTimeout(unlock)
     }
   }, [phase, kind, reduced, sound])
 
@@ -120,7 +120,8 @@ function Sequence<T>({
     sound?.play('swipe')
     setPhase(ready ? 'leaving' : 'skipping')
     const collect = last && !offset
-    const initial = { transform: el.style.transform || 'none', opacity: 1 }
+    // The final pointerup can be farther along than the last pointermove.
+    const initial = { transform: offset ? dragTransform(offset) : el.style.transform || 'none', opacity: 1 }
     const frames: Keyframe[] = reduced
       ? [initial, { ...initial, opacity: 0 }]
       : collect
@@ -219,6 +220,7 @@ function Sequence<T>({
       aria-label="浏览卡牌"
       data-reduced={reduced}
       className={'sp-deck' + (leaving ? ' sp-leaving' : '')}
+      style={{ '--sp-card-ratio': cardGeometry.ratio } as CSSProperties}
     >
       <div className="sp-counter" aria-live="polite">
         {index + 1} / {items.length}

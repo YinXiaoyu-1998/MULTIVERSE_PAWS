@@ -1,0 +1,113 @@
+.profile-gallery {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: clamp(8px, 2dvh, 24px) clamp(10px, 2.2vw, 38px);
+  gap: clamp(8px, 1.6dvh, 24px);
+  --sp-tap-size: 38px;
+}
+.profile-toolbar, .profile-toolbar h2, .profile-row, .profile-footer, .profile-commands,
+.profile-footer small { display: flex; align-items: center; gap: 12px; }
+.profile-toolbar h2 { margin: 0 auto 0 0; font-size: 21px; letter-spacing: .05em; }
+.profile-toolbar select {
+  border: 1px solid var(--sp-border);
+  border-radius: 20px;
+  padding: 7px 10px;
+  background: var(--sp-panel);
+  color: var(--sp-ink);
+  color-scheme: dark;
+  height: var(--sp-tap-size);
+  font: 600 14px var(--sp-font);
+  cursor: pointer;
+}
+.profile-row {
+  container-type: size;
+  align-self: stretch;
+  justify-content: center;
+  min-height: 0;
+  gap: 2.6%;
+}
+.profile-row[data-columns='3'] { --available: 31.2cqw; }
+.profile-row[data-columns='2'] { --available: 48cqw; }
+.profile-row[data-columns='1'] { --available: 98cqw; }
+.profile-row .profile-preview {
+  width: min(var(--available), calc(99cqh * var(--sheet-ratio)), 455px);
+  flex: none;
+  text-align: inherit;
+  cursor: zoom-in;
+  transition: transform .22s ease;
+  --sp-card-shadow: 0 10px 14px #040417b8;
+}
+@media (hover: hover) {
+  .profile-row .profile-preview:hover { transform: translateY(-3px); }
+}
+.profile-footer, .profile-commands { position: relative; justify-content: center; }
+.profile-footer > span { min-width: 84px; text-align: center; font: 700 14px var(--sp-font); font-variant-numeric: tabular-nums; }
+.profile-footer small { position: absolute; right: 0; color: var(--sp-muted); font-size: 13px; gap: 6px; }
+.profile-footer small svg { width: 15px; }
+.profile-detail {
+  color: var(--sp-ink);
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  border: none;
+  background: none;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+.profile-detail::backdrop { background: #040413e8; backdrop-filter: blur(9px); }
+.profile-detail[open] { display: grid; justify-items: center; gap: 14px; }
+.profile-commands small { display: none; }
+.profile-zoom {
+  width: min(93vw, max(300px, calc((100dvh - 90px) * var(--sheet-ratio))), 590px);
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sp-muted) transparent;
+}
+.profile-zoom:focus-visible { outline: 2px solid var(--sp-focus); outline-offset: 2px; }
+.profile-commands .sp-pill { font-size: 14px; padding: 0 16px; gap: 6px; font-weight: 700; }
+.profile-commands .sp-pill svg { width: 17px; }
+@media (max-width: 800px) and (orientation: portrait) {
+  .gallery:has(.profile-gallery) aside p { display: none; }
+  .profile-gallery { padding: 8px 10px 12px; --sp-tap-size: 34px; gap: 8px; }
+  .profile-toolbar, .profile-toolbar h2 { gap: 6px; font-size: 17px; }
+  .profile-toolbar select { max-width: 37vw; font-size: 12px; }
+  .profile-footer small { font-size: 11px; gap: 3px; }
+  .profile-commands { gap: 7px; }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .profile-gallery { gap: 4px; padding: 6px; --sp-tap-size: 30px; }
+  .profile-toolbar h2 { font-size: 16px; }
+  .profile-detail[open] { grid-auto-flow: column; align-items: center; }
+  .profile-zoom { width: min(60vw, 340px); max-height: calc(100dvh - 18px); }
+  .profile-commands { flex-direction: column; --sp-tap-size: 42px; }
+  .profile-commands small { display: block; color: var(--sp-muted); font-size: 13px; }
+}
+html[data-profile-library] .gallery { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+html[data-profile-library] aside { display: none; }
+
+.profile-row[data-grid='true'] {
+  position: relative;
+  overflow-y: auto;
+  scrollbar-color: #9389b9 #0d0d18;
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 290px),1fr));
+  align-items: start;
+  align-content: start;
+  justify-items: center;
+  gap: 24px;
+  padding: 8px;
+}
+.profile-row[data-grid='true'] .profile-preview { width: min(100%, 360px); }
+@media (max-width: 380px) {
+  .profile-toolbar h2 { font-size: 15px; }
+  .profile-toolbar select { max-width: 32vw; }
+}

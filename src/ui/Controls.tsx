@@ -1,5 +1,5 @@
 import { ArrowRight, Sparkle } from 'lucide-react'
-import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react'
+import { useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode } from 'react'
 import { revealVars, type Reveal } from './motion'
 
 type ButtonProps = ComponentPropsWithoutRef<'button'>
@@ -58,7 +58,7 @@ export function CardReveal({
   back,
   kind = 'flip',
   reduced = false,
-  announcing = true,
+  announcing,
 }: {
   children: ReactNode
   back: ReactNode
@@ -66,17 +66,24 @@ export function CardReveal({
   reduced?: boolean
   announcing?: boolean
 }) {
+  // The stack controls announcements itself. Standalone cards wait until
+  // their back has finished turning or fading away.
+  const [complete, setComplete] = useState(false)
   return (
     <>
       <div
         style={revealVars(kind)}
         data-reduced={reduced}
         className={kind === 'fade' ? 'sp-fade' : 'sp-flip'}
+        onAnimationEnd={(event) => {
+          if (announcing === undefined && event.animationName === (kind === 'fade' ? 'sp-dissolve' : 'sp-flip'))
+            setComplete(true)
+        }}
       >
         <div className="sp-reverse" aria-hidden>
           {back}
         </div>
-        <div className="sp-front" aria-hidden={!announcing}>
+        <div className="sp-front" aria-hidden={!(announcing ?? (reduced || complete))}>
           {children}
         </div>
       </div>

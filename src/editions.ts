@@ -135,3 +135,11 @@ export const packs = portraitSeries.map(({ id, label, cards: art }) => {
 
 export const cards = packs.flatMap((pack, set) => pack.entries.map((entry) => ({ ...entry, set, pack })))
 export type Card = (typeof cards)[number]
+
+// A preview may change the foil and suits, but always prints the matching character.
+const byPortrait = new Map(cards.map(card => [card.portrait, card]))
+export function printedCard(portrait: Card['portrait']): Card {
+  const card = byPortrait.get(portrait)
+  if (!card) throw new Error('未登记的角色立绘 ' + portrait.name)
+  return card
+}

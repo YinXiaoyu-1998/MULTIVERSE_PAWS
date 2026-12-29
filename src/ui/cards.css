@@ -1,13 +1,15 @@
 .sp-deck {
-  --sp-card: min(76vw, 52dvh, 448px);
-  --sp-paper: #fffdf6;
-}
-.sp-deck {
+  --sp-count-height: 36px;
+  --sp-action-height: clamp(44px, 6.8cqh, 68px);
+  --sp-stack-gap: clamp(7px, 1.6cqh, 18px);
+  /* Leave 4% above and 6% below the print for the four tilted backs. */
+  --sp-free-height: calc(96cqh - var(--sp-count-height) - var(--sp-action-height) - 2 * var(--sp-stack-gap));
+  --sp-card: min(var(--sp-card-width, 448px), 72cqw, var(--sp-free-height) * var(--sp-card-ratio) / 1.1);
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2.9dvh;
+  gap: var(--sp-stack-gap);
   animation: sp-draw 0.38s cubic-bezier(0.12, 0.52, 0.34, 1) both;
 }
 @keyframes sp-draw {
@@ -20,6 +22,9 @@
   }
 }
 .sp-counter {
+  display: flex;
+  align-items: center;
+  height: var(--sp-count-height);
   white-space: nowrap;
   font-size: 15px;
   letter-spacing: 2px;
@@ -32,14 +37,21 @@
 .sp-night .sp-counter {
   background: var(--sp-panel);
 }
+.sp-deck .sp-action {
+  width: max(160px, var(--sp-card) * 1.05);
+  height: var(--sp-action-height);
+}
 .sp-stack {
   position: relative;
-  width: var(--sp-card-width, var(--sp-card));
-  perspective: 1150px;
-  /* Reserve room for tilted corners without shifting the touch target between cards. */
-  margin-top: calc(var(--sp-card-width, var(--sp-card)) * 0.045);
-  margin-bottom: calc(var(--sp-card-width, var(--sp-card)) * 0.08);
+  width: var(--sp-card);
+  perspective: calc(5 * var(--sp-card));
+  margin-top: calc(var(--sp-card) / var(--sp-card-ratio) * .04);
+  margin-bottom: calc(var(--sp-card) / var(--sp-card-ratio) * .06);
   container-type: inline-size;
+}
+.sp-accessory {
+  --sp-stack-above: calc(4cqw / var(--sp-card-ratio) + var(--sp-stack-gap) + var(--sp-count-height) / 2);
+  --sp-stack-overhang: 16cqw;
 }
 .sp-reverse,
 .sp-front,
@@ -94,7 +106,7 @@
 }
 .sp-layer {
   pointer-events: none;
-  transform: translate(var(--sp-x), calc(var(--sp-y) + 0.85% * var(--sp-level))) rotate(var(--sp-tilt));
+  transform: translate(var(--sp-x), calc(var(--sp-y) + 0.85cqw * var(--sp-level))) rotate(var(--sp-tilt));
   transition: transform 0.21s ease-out;
 }
 .sp-layer[data-promoting='true'] {
@@ -112,7 +124,7 @@
     transform: rotateY(180deg);
   }
   46% {
-    transform: rotateY(91deg) translateZ(8px) scale(1.03);
+    transform: rotateY(91deg) translateZ(2cqw) scale(.94);
   }
   100% {
     transform: none;
@@ -199,7 +211,11 @@
 }
 .sp-pulse {
   position: absolute;
-  inset: 19% 0;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: 100%;
+  aspect-ratio: 1;
   pointer-events: none;
   border-radius: 50%;
   border: 1px solid #7874ef;
@@ -225,9 +241,14 @@
     transform: scale(2.2);
   }
 }
-.sp-leaving .sp-accessory {
-  opacity: 0;
+.sp-leaving .sp-accessory,
+.sp-leaving .sp-pulse {
+  visibility: hidden;
   pointer-events: none;
+}
+/* A swipe during the flip must not reveal a new face in mid-flight. */
+.sp-leaving :is(.sp-flip, .sp-fade .sp-reverse) {
+  animation-play-state: paused;
 }
 .sp-flip .sp-plot {
   animation-delay: var(--sp-reveal-time);
@@ -263,34 +284,26 @@
     opacity: 0;
   }
 }
-@media (max-width: 700px), (max-height: 600px) {
-  .sp-deck {
-    --sp-card: min(77vw, 51dvh);
-  }
-}
 @media (max-height: 530px) and (orientation: landscape) {
   .sp-deck {
-    --sp-card: min(64dvh, 34vw);
+    --sp-card: min(var(--sp-card-width, 448px), 31cqw, 87cqh * var(--sp-card-ratio));
+    --sp-side-gap: max(5cqw, var(--sp-card) * .19);
     gap: 0;
   }
   .sp-deck .sp-counter,
   .sp-deck .sp-action {
     position: absolute;
-    top: 48%;
+    top: 50%;
     transform: translateY(-50%);
   }
   .sp-deck .sp-counter {
-    right: calc(100% + 6vw);
-  }
-  .sp-deck .sp-action {
-    left: calc(100% + 6vw);
-  }
-  .sp-counter {
+    right: calc(100% + var(--sp-side-gap));
     font-size: 12px;
     padding: 2px 7px;
   }
   .sp-deck .sp-action {
-    width: min(23vw, 158px);
+    left: calc(100% + var(--sp-side-gap));
+    width: min(26cqw, 158px);
     height: 40px;
     font-size: 13px;
     padding-left: 9px;
@@ -298,9 +311,15 @@
   .sp-action b svg {
     width: 14px;
   }
+  @container (max-width: 480px) {
+    .sp-deck .sp-action > svg {
+      display: none;
+    }
+  }
 }
 
 .sp-trait-frame {
+  container-type: inline-size;
   position: relative;
   width: 100%;
   isolation: isolate;
@@ -314,7 +333,7 @@
   height: 100%;
 }
 .sp-artwork {
-  clip-path: inset(1.5% 1.67%);
+  clip-path: inset(1.67cqw);
   overflow: hidden;
 }
 .sp-artwork > :is(canvas, img) {
@@ -323,7 +342,6 @@
   height: 100%;
   object-fit: cover;
   image-rendering: pixelated;
-  object-fit: cover;
 }
 .sp-trait-frame > svg {
   pointer-events: none;

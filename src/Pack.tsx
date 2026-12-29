@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { packs } from './editions'
 import { wrapper, wrapperBack } from './art/print'
-import { PackOpener, fountains, type FountainStyle } from './ui'
+import { PackOpener, fountains, type FountainStyle, type PackPrint } from './ui'
 import type { PackSound } from './sound'
 
 const effects: Record<string, FountainStyle> = {
@@ -23,6 +23,8 @@ export function packPrints() {
 }
 
 type Props = {
+  choices?: PackPrint[]
+  caption?: ReactNode
   set: number
   sound: PackSound
   choose: (i: number) => void
@@ -32,11 +34,12 @@ type Props = {
   goldBurst?: boolean
 }
 
-export function Pack({ set, sound, choose, onOpen, onStart, reduced, goldBurst }: Props) {
-  const prints = useMemo(packPrints, [])
+export function Pack({ choices, caption, set, sound, choose, onOpen, onStart, reduced, goldBurst }: Props) {
+  const prints = useMemo(() => choices ?? packPrints(), [choices])
   return (
     <PackOpener
       prints={prints}
+      caption={caption}
       selected={set}
       onSelect={choose}
       onOpen={onOpen}

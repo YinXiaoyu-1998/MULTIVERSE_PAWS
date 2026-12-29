@@ -85,7 +85,7 @@ export function paintPack(
   if (progress > 0) openingRings(ctx, time)
   ctx.save()
   const fall = clamp((time - 0.26) / 0.46) ** 2
-  ctx.translate(W / 2, H / 2 + 248 * fall - Math.sin(clamp(time / 0.27) * Math.PI) * 7)
+  ctx.translate(W / 2, H / 2 + H * 0.63 * fall - Math.sin(clamp(time / 0.27) * Math.PI) * 7)
   ctx.scale(1 - 0.28 * fall, 1 - 0.28 * fall)
   ctx.translate(-W / 2, -H / 2)
   ctx.globalAlpha = 1 - clamp((time - 0.29) / 0.41)
