@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cardGeometry, binderPageRatio as pageRatio } from './geometry'
 import { PawMark, Wordmark } from './CardBack'
 import { RoundButton } from './Controls'
+import { SeriesCover, type SeriesCoverProps } from './SeriesCover'
 import { pageFalls, shouldTurnPage } from './gestures'
 import {
   motion,
@@ -13,11 +14,20 @@ import {
   type MotionOptions,
 } from './motion'
 
+export type BinderBookmark = Omit<SeriesCoverProps, 'bookmark'> & {
+  /** First page of the series, zero-based. Supply bookmarks in reading order. */
+  page: number
+  shortName: string
+  color: string
+}
+
 export type CardBinderProps = MotionOptions & {
   /** Each page holds up to columns² pockets. Page zero faces the inside cover. */
   pages: readonly (readonly ReactNode[])[]
   columns: 2 | 3
   cover: ReactNode
+  /** A zero count keeps the physical position reserved without showing a tab. */
+  bookmarks?: readonly BinderBookmark[]
   /** Turn the front board, including when closing over a later spread. Clear after onPageChange. */
   coverAction?: 'open' | 'close'
   /** -1: closed front, 0…n-1: card pages, n: rear lining, n+1: closed back. */
@@ -65,6 +75,7 @@ function Book({
   pages,
   columns,
   cover,
+  bookmarks = [],
   coverAction,
   page,
   onPageChange,
@@ -77,9 +88,11 @@ function Book({
   const drag = useRef<Drag | null>(null)
   const moved = useRef(false)
   const frame = useRef(0)
+  const jump = useRef<number | null>(null)
   const [turn, setTurn] = useState<Direction | null>(null)
   // Every sleeve has two opaque faces. The camera may move between the
   // two open pages without turning anything, but never changes their pairing.
+  const hasTabs = bookmarks.some(mark => mark.count > 0)
   const count = pages.length
   const current = Math.max(-1, Math.min(count + 1, page))
   const closedFront = current === -1
@@ -96,7 +109,7 @@ function Book({
   const first = single ? current : Math.max(0, right - 1)
   const next = closedFront ? 0 : single ? current + 1 : Math.min(count + 1, right + 1)
   const previous = single ? current - 1 : Math.max(-1, Math.min(count, right - 2))
-  const targetOf = (direction: Direction) => (direction === 1 ? next : coverAction === 'close' ? -1 : previous)
+  const targetOf = (direction: Direction) => jump.current ?? (direction === 1 ? next : coverAction === 'close' ? -1 : previous)
   const isPan = (direction: Direction) => spread(targetOf(direction)) === right
   const destination = turn ? targetOf(turn) : current
   const front = Math.min(right, spread(destination))
@@ -117,6 +130,7 @@ function Book({
     return () => {
       if (frame.current) cancelAnimationFrame(frame.current)
       frame.current = 0
+      jump.current = null
       drag.current = null
     }
   }, [single, reduced, columns, page, count, coverAction])
@@ -153,6 +167,7 @@ function Book({
       sound?.play('swipe')
     }
     if (reduced) {
+      jump.current = null
       if (commit) onPageChange(target)
       return
     }
@@ -171,11 +186,21 @@ function Book({
       if (t < 1) frame.current = requestAnimationFrame(tick)
       else {
         frame.current = 0
+        jump.current = null
         setTurn(null)
         if (commit) onPageChange(target)
       }
     }
     frame.current = requestAnimationFrame(tick)
+  }
+
+  function followBookmark(target: number) {
+    if (frame.current || drag.current || current === target || target < 0 || target >= count) return
+    // On a wide spread the other face may already be visible. On a narrow
+    // viewport the existing pan moves to that face without turning a sheet.
+    if (!single && spread(target) === right) return onPageChange(target)
+    jump.current = target
+    finish(target > current ? 1 : -1, 0, true)
   }
 
   function step(direction: Direction) {
@@ -197,6 +222,7 @@ function Book({
   function down(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || frame.current || drag.current) return
     moved.current = false
+    if ((e.target as Element).closest('.sp-bookmarks')) return
     const bounds = e.currentTarget.getBoundingClientRect()
     const width = bounds.width || e.currentTarget.offsetWidth
     if (!width) return
@@ -278,6 +304,36 @@ function Book({
     finish(d.direction, d.progress, commit, d.grip)
   }
 
+  // A sleeve's front and back share one tab. The two exposed edges show
+  // the stationary stacks. A jump carries all intervening sleeves together.
+  function sheetTabs(side: 'left' | 'right', turning: boolean, peek: boolean) {
+    if (!hasTabs || (!folding && (closedFront || closedBack))) return null
+    const tabs = bookmarks.flatMap((mark, slot) => {
+      if (!mark.count) return []
+      const leaf = mark.page - mark.page % 2
+      const owner = leaf < front ? 'left' : leaf >= under ? 'right' : 'turning'
+      if (owner !== (turning ? 'turning' : side)) return []
+      return [
+        <button type="button" key={mark.page} className="sp-control sp-bookmark"
+          aria-label={'翻到' + mark.name} aria-current={active === mark ? 'page' : undefined}
+          aria-description={'已收集 ' + mark.count + ' / ' + mark.total + ' 张'}
+          title={mark.name + '　' + mark.count + ' / ' + mark.total}
+          style={{ '--sp-tab-color': mark.color, gridRow: slot + 1 } as React.CSSProperties}
+          onClick={() => followBookmark(mark.page)}>
+          <SeriesCover bookmark art={mark.art} name={mark.shortName} count={mark.count} total={mark.total} />
+        </button>,
+      ]
+    })
+    if (!tabs.length) return null
+    return (
+      <nav className="sp-bookmarks" data-side={side} inert={peek || turn !== null}
+        aria-label={(side === 'left' ? '左侧' : '右侧') + '系列书签'}
+        style={{ gridTemplateRows: `repeat(${bookmarks.length}, minmax(0, 1fr))` }}>
+        {tabs}
+      </nav>
+    )
+  }
+
   function sheet(index: number, side: 'left' | 'right', turning = false) {
     if (index < firstCover || index > lastCover) return null
     const frontBoard = index === firstCover
@@ -296,7 +352,8 @@ function Book({
         inert={turn !== null}
       >
         {outside ? (
-          <BinderCover back={!frontBoard} onClick={() => step(frontBoard ? 1 : -1)} />
+          <BinderCover back={!frontBoard} tabs={turning ? undefined : bookmarks}
+            onClick={() => step(frontBoard ? 1 : -1)} />
         ) : insideBack ? (
           <button
             type="button"
@@ -315,6 +372,7 @@ function Book({
             ))}
           </div>
         )}
+        {sheetTabs(side, turning, peek)}
         {canPan && !insideBack && !turn && (
           <button
             type="button"
@@ -327,6 +385,7 @@ function Book({
     )
   }
   const end = single ? current : Math.min(right, count - 1)
+  const active = bookmarks.filter(mark => mark.count > 0 && mark.page <= Math.min(current, count - 1)).at(-1)
   return (
     <>
       <div
@@ -340,6 +399,7 @@ function Book({
           } as React.CSSProperties
         }
         ref={book}
+        data-indexed={hasTabs || undefined}
         data-turn={folding ? turn : undefined}
         data-pan={turn && !folding ? turn : undefined}
         data-edge={edge}
@@ -392,11 +452,20 @@ function Book({
   )
 }
 
-export function BinderCover({ back, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { back?: boolean }) {
+export function BinderCover({ back, tabs = [], ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  back?: boolean
+  tabs?: readonly Pick<BinderBookmark, 'color' | 'count'>[]
+}) {
   return (
     <button type="button" className="sp-control sp-leather" data-side={back ? 'back' : 'front'}
       aria-label={back ? '翻开封底' : '翻开封面'} {...props}>
       {!back && <CoverStamp />}
+      {tabs.some(tab => tab.count > 0) && (
+        <span className="sp-cover-tabs" aria-hidden
+          style={{ gridTemplateRows: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+          {tabs.map(({ color, count }, i) => count > 0 && <i key={i} style={{ backgroundColor: color, gridRow: i + 1 }} />)}
+        </span>
+      )}
     </button>
   )
 }

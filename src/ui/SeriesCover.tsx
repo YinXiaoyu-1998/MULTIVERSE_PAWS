@@ -6,18 +6,20 @@ export type SeriesCoverProps = {
   name: string
   count: number
   total: number
+  bookmark?: boolean
 }
 
-export function SeriesCover({ art, name, count, total }: SeriesCoverProps) {
+export function SeriesCover({ art, name, count, total, bookmark }: SeriesCoverProps) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     ref.current!.getContext('2d')!.drawImage(art, 0, 0)
   }, [art])
   return (
-    <div className="sp-series-cover" style={{ aspectRatio: cardGeometry.ratio }}>
+    <span className="sp-series-cover" data-bookmark={bookmark || undefined}
+      style={bookmark ? undefined : { aspectRatio: cardGeometry.ratio }}>
       <canvas ref={ref} width={art.width} height={art.height} aria-hidden />
       <strong>{name}</strong>
       <span>{count} / {total}</span>
-    </div>
+    </span>
   )
 }

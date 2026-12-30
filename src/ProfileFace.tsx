@@ -41,11 +41,12 @@ function ProfileInlay() {
   )
 }
 
-export function ProfileFace({ card, frame, foil, children, raw = false }: {
+export function ProfileFace({ card, frame, foil, children, showSerial = true, raw = false }: {
   card: Card
   frame?: FrameChoice
   foil?: boolean
   children: ReactNode
+  showSerial?: boolean
   raw?: boolean
 }) {
   const { values, skills } = cardProfiles[card.id]
@@ -57,7 +58,7 @@ export function ProfileFace({ card, frame, foil, children, raw = false }: {
           <ProfileInlay />
           <span className="profile-identity">
             <strong style={{ fontSize: Math.min(8.6, 77 / card.name.length) + 'cqw' }}>{card.name}</strong>
-            <span className="profile-origin">{card.pack.name}<i />NO. {card.serial}</span>
+            <span className="profile-origin">{card.pack.name}{showSerial && <><i />NO. {card.serial}</>}</span>
           </span>
           <StatRadar labels={axes} values={values} />
           <span className="profile-abilities">

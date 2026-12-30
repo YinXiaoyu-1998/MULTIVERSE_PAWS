@@ -110,7 +110,7 @@ test('both flights match their own pile positions and rotations, even on immedia
   const flights: { frames: Keyframe[]; direction: string; cancelled: boolean }[] = []
   window.HTMLElement.prototype.animate = (frames, options) => {
     const flight = { frames, direction: options.direction, cancelled: false }
-    flights.push(flight)
+    if (options.iterations !== Infinity) flights.push(flight)
     return { cancel() { flight.cancelled = true } }
   }
   t.after(() => Reflect.deleteProperty(window.HTMLElement.prototype, 'animate'))
@@ -121,9 +121,12 @@ test('both flights match their own pile positions and rotations, even on immedia
   const view = render(<Table />)
   const next = view.getByLabelText('样本1')
   const angle = next.dataset.angle
+  const current = view.container.querySelector<HTMLElement>('.sp-float')!
+  current.style.transform = 'rotateY(5deg)'
   fireEvent.click(next)
   const previous = view.getByLabelText('样本0')
   assert.equal(flights[0].direction, 'reverse')
+  assert.equal(flights[0].frames.at(-1)?.transform, 'rotateY(5deg)')
   assert.equal(flights[0].frames[0].transform, 'translate(-300px, -90px) scale(0.5) rotate(' + previous.dataset.angle + 'deg)')
   assert.equal(flights[1].frames[0].transform, 'translate(300px, -40px) scale(0.5) rotate(' + angle + 'deg)')
   assert.equal(previous.querySelector('canvas')?.style.visibility, 'hidden')

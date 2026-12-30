@@ -20,6 +20,7 @@ import { stackPose } from './stackPose'
 const { width: W, height: H, seam } = packGeometry
 const timing = motion.pack
 const packVars = {
+  '--sp-pack-arrive': timing.arrive + 'ms',
   '--sp-pack-ratio': W + ' / ' + H,
   '--sp-seal-height': (seam / H) * 100 + '%',
 } as CSSProperties
@@ -253,7 +254,7 @@ function Opening({
     if (top) top.style.visibility = 'hidden'
     if (badge) badge.style.visibility = 'hidden'
     const exit = outgoing.animate(home
-      ? timing.lift(home.getBoundingClientRect(), to, Number(home.dataset.angle ?? 0))
+      ? timing.lift(home.getBoundingClientRect(), to, Number(home.dataset.angle ?? 0), pose)
       : timing.yieldToNext(pose, direction), {
       direction: home ? 'reverse' : 'normal',
       duration: home ? timing.swap : timing.retire, easing: home ? 'ease-in-out' : 'ease-in', fill: 'forwards',
@@ -278,6 +279,7 @@ function Opening({
     return clear
   }, [source, reduced, print.id])
   const floating = useRef<HTMLDivElement>(null)
+  const alignment = useRef<Animation | null>(null)
   const reverse = useRef<HTMLCanvasElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<Drag | null>(null)
@@ -287,6 +289,17 @@ function Opening({
   const active = phase === 'opening'
   const opening = useRef(false)
   const flow = useRef<Flow>({ cut: 0, time: 0, opening: false })
+
+  // The seal moves with the print. The outer shell remains free for arrivals and swaps.
+  useLayoutEffect(() => {
+    if (!piles || reduced || preview || phase !== 'idle') return
+    const sway = floating.current?.animate?.(timing.inspect.frames, {
+      duration: timing.inspect.duration,
+      delay: arrival.current ? timing.swap : timing.arrive,
+      iterations: Infinity,
+    })
+    return () => sway?.cancel()
+  }, [piles, reduced, preview, phase, print.id])
 
   function render(p = 0, time = 0, flight = 0) {
     flow.current = { cut: p * W, time, opening: opening.current }
@@ -300,8 +313,25 @@ function Opening({
     rear.drawImage(print.back ?? print.front, 0, 0, W, H)
   }, [print.id, print.front, print.back, previewProgress])
   useLayoutEffect(() => {
-    return () => cancelAnimationFrame(animation.current)
+    return () => {
+      cancelAnimationFrame(animation.current)
+      alignment.current?.cancel()
+    }
   }, [print.id])
+
+  function heldPose() {
+    return (floating.current && getComputedStyle(floating.current).transform) || 'none'
+  }
+
+  function steady() {
+    if (reduced || !floating.current?.animate) return
+    const pose = heldPose()
+    alignment.current?.cancel()
+    alignment.current = floating.current.animate([{ transform: pose }, { transform: 'none' }], {
+      duration: timing.align,
+      easing: 'ease-out',
+    })
+  }
 
   function open(from: number) {
     if (opening.current) return
@@ -354,7 +384,7 @@ function Opening({
       const from = fromBox ?? (button ?? tray.querySelector('.sp-box-art canvas'))?.getBoundingClientRect()
       if (from && !reduced) {
         source.current = {
-          from, front: print.front, pose: 'none',
+          from, front: print.front, pose: heldPose(),
           pile: { angle: fromBox ? 0 : Number(button?.dataset.angle ?? 0), previous: selected },
         }
       }
@@ -364,9 +394,8 @@ function Opening({
     } else if (tray && !reduced) {
       const target = tray.children[next].querySelector('canvas')!.getBoundingClientRect()
       const row = tray.getBoundingClientRect()
-      const pose = floating.current ? getComputedStyle(floating.current).transform : 'none'
       if (target.left >= row.left && target.right <= row.right) {
-        source.current = { from: target, front: print.front, pose: pose || 'none' }
+        source.current = { from: target, front: print.front, pose: heldPose() }
       }
     }
     onSelect?.(next)
@@ -388,13 +417,7 @@ function Opening({
     arrival.current?.()
     cancelAnimationFrame(animation.current)
     e.currentTarget.setPointerCapture(e.pointerId)
-    if (floating.current && !reduced) {
-      const el = floating.current
-      el.animate([{ transform: getComputedStyle(el).transform }, { transform: 'none' }], {
-        duration: timing.align,
-        easing: 'ease-out',
-      })
-    }
+    steady()
     const bounds = e.currentTarget.getBoundingClientRect()
     const w = Math.max(1, e.currentTarget.offsetWidth)
     const distance = Math.min(w, Math.max(w * 0.53, bounds.right - e.clientX))
@@ -503,6 +526,7 @@ function Opening({
               onClick={(e) => {
                 if (e.detail === 0 && !drag.current && !opening.current) {
                   sound?.unlock()
+                  steady()
                   open(0)
                 }
               }}

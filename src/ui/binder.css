@@ -412,6 +412,7 @@
 }
 
 :where(.sp-series-cover) {
+  display: block;
   position: relative;
   width: 100%;
   container-type: inline-size;
@@ -449,4 +450,121 @@
   bottom: 4%;
   font-size: 12cqw;
   font-weight: 750;
+}
+
+/* The two outside edges reserve equal space. Resolve the tab width on the
+   book before the sheets establish their own container for the card grid. */
+@property --sp-tab-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 62px;
+}
+.sp-book[data-indexed] {
+  --sp-tab-width: clamp(62px, 12cqh, 80px);
+  --sp-leaf: min(49cqw - var(--sp-tab-width), calc(93cqh * var(--sp-page-ratio)));
+}
+.sp-binder[data-single='true'] .sp-book[data-indexed] {
+  --sp-tab-width: clamp(48px, 15.5cqw, 70px);
+  --sp-leaf: min(87cqw - var(--sp-tab-width), calc(93cqh * var(--sp-page-ratio)));
+  --sp-pan: max(0px, var(--sp-leaf) + var(--sp-tab-width) - 48cqw);
+}
+.sp-cover-tabs, .sp-bookmarks {
+  position: absolute;
+  left: calc(100% - 1px);
+  inset-block: 9%;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1.15%;
+}
+.sp-cover-tabs {
+  pointer-events: none;
+  width: 7%;
+}
+.sp-cover-tabs i {
+  border-radius: 0 1.8cqw 1.8cqw 0;
+  box-shadow: inset 1cqw 0 1cqw #120a2d38, inset 0 1px #ffffff80, 0 .6cqw .5cqw #130d1950;
+}
+.sp-bookmarks {
+  width: var(--sp-tab-width);
+  align-self: stretch;
+  z-index: 1;
+  pointer-events: none;
+  touch-action: manipulation;
+}
+.sp-book:not([data-turn],[data-pan]) .sp-bookmarks:not([inert]) .sp-bookmark {
+  pointer-events: auto;
+}
+.sp-bookmarks[data-side='left'] {
+  left: auto;
+  right: calc(100% - 1px);
+  transform: scaleX(-1);
+}
+.sp-bookmarks[data-side='left'] .sp-series-cover { transform: scaleX(-1); }
+.sp-bookmark {
+  position: relative;
+  width: 90%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(95deg, #150f303d, transparent 16%, #ffffff1c 70%, transparent), var(--sp-tab-color);
+  box-shadow: inset 0 1px #fff9, inset 0 0 0 1px #38273250, 0 2px 0 #56412d85, 1px 4px 5px #20170d28;
+  color: #202237;
+  padding: 3px 4px;
+  transition: width .16s ease-out;
+}
+.sp-bookmark[aria-current], .sp-bookmark:focus-visible { width: 100%; }
+.sp-bookmark[aria-current] {
+  box-shadow: inset -4px 0 #fff5cc, inset 0 1px #fff9, 0 2px 0 #39274199, 2px 4px 7px #18102845;
+}
+.sp-bookmark:focus-visible { outline-offset: 1px; }
+@media (hover: hover) {
+  .sp-bookmark:hover { width: 100%; }
+}
+.sp-series-cover[data-bookmark] {
+  container-type: size;
+  color: inherit;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  align-items: center;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  border-radius: 0;
+  pointer-events: none;
+}
+.sp-bookmark .sp-series-cover canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+  image-rendering: auto;
+  border-radius: 3px;
+}
+.sp-bookmark .sp-series-cover :is(strong,span) {
+  position: static;
+  line-height: 1.28;
+  text-shadow: 0 1px #fff5;
+  font-size: clamp(10px, 23cqw, 13px);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.sp-bookmark .sp-series-cover strong { font-weight: 800; padding-top: 3px; }
+.sp-bookmark .sp-series-cover span { font: 700 clamp(10px, 21cqw, 13px)/1.3 var(--sp-font); font-variant-numeric: tabular-nums; }
+@container (max-width: 41px) {
+  .sp-bookmark .sp-series-cover strong { display: none; }
+  .sp-bookmark .sp-series-cover canvas { grid-row: 1 / 3; }
+  .sp-bookmark .sp-series-cover span { font-size: 10px; word-spacing: -1.5px; }
+}
+@container (max-height: 53px) {
+  .sp-bookmark .sp-series-cover canvas { display: none; }
+  .sp-bookmark .sp-series-cover strong {
+    display: block;
+    grid-row: 1 / 3;
+    padding-top: 0;
+    font-size: min(24cqw, 12px);
+  }
+  .sp-bookmark .sp-series-cover span { line-height: 1.05; }
 }

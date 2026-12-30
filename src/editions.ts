@@ -12,6 +12,7 @@ type Edition = {
   offer?: { name: string; standard: PackRelease; premium?: PackRelease }
   type: string
   tones: string[]
+  tabColor: string
   fur: string[]
   roster: Entry[]
 }
@@ -36,6 +37,7 @@ const editions: Record<Series['id'], Edition> = {
       standard: { unlockLevel: 7, launchId: 'series-c' },
       premium: { unlockLevel: 17, launchId: 'premium-series-c' },
     },
+    tabColor: '#ffcf58',
     type: '星',
     tones: ['#161025', '#bc7613', '#fff515', '#f8532a', '#22eaff'],
     fur: ['#ffb647', '#ed7540'],
@@ -57,6 +59,7 @@ const editions: Record<Series['id'], Edition> = {
   marvel: {
     english: 'MARVEL COMICS',
     offer: { name: '漫威', ...seriesA },
+    tabColor: '#ff8d7a',
     type: '花',
     tones: ['#8c183e', '#df3249', '#fa7964', '#ffdac2', '#ffe977'],
     fur: ['#ffadac', '#ee7794'],
@@ -78,6 +81,7 @@ const editions: Record<Series['id'], Edition> = {
   onepiece: {
     english: 'ONE PIECE',
     offer: { name: '海贼王', ...seriesB },
+    tabColor: '#76d0ce',
     type: '水',
     tones: ['#083782', '#0083c6', '#28cfc4', '#b0ffdd', '#fff2b0'],
     fur: ['#64cff2', '#4484d8'],
@@ -100,6 +104,7 @@ const editions: Record<Series['id'], Edition> = {
   naruto: {
     english: 'NARUTO',
     offer: { name: '火影忍者', ...seriesB },
+    tabColor: '#f8a261',
     type: '日',
     tones: ['#9d272e', '#ee6635', '#ffac4d', '#ffe19d', '#ffedab'],
     fur: ['#ffbf45', '#e08337'],
@@ -121,6 +126,7 @@ const editions: Record<Series['id'], Edition> = {
   jojo: {
     english: 'JOJO\'S BIZARRE ADVENTURE',
     offer: { name: 'JOJO', ...seriesA },
+    tabColor: '#c4abf2',
     type: '月',
     tones: ['#16114e', '#392381', '#8744cd', '#fd9eff', '#accfff'],
     fur: ['#a395ef', '#6953ba'],

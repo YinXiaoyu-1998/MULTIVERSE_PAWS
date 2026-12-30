@@ -310,7 +310,7 @@ export function Play() {
               bonus={bonus} />}
           </div>
           {page === 'home' && (
-            <DeskAlbum ref={albumOnDesk} away={!!album} disabled={busy} open={openAlbum} />
+            <DeskAlbum ref={albumOnDesk} owned={player.owned} away={!!album} disabled={busy} open={openAlbum} />
           )}
           <nav className="lobby-dock" aria-label="游戏导航">
             {tabs.map(([id, label, Icon]) => {

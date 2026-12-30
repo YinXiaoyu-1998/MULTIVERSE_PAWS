@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { playerKey, playerSession } from '../src/playerStore'
+import { gameSession, playerKey, playerSession } from '../src/playerStore'
 import { firstPack, reserve, settle } from '../src/progression'
 
 const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -16,6 +16,22 @@ function storage() {
 afterEach(() => {
   if (old) Object.defineProperty(globalThis, 'localStorage', old)
   else Reflect.deleteProperty(globalThis, 'localStorage')
+})
+
+test('new games and demos start with sound on while a saved mute stays local to the player', () => {
+  const map = storage()
+  const fresh = gameSession('')
+  assert.equal(fresh.initial.muted, false)
+  assert.equal(fresh.write({ ...fresh.initial, muted: true }), 'saved')
+  const saved = new Map(map)
+  for (const search of ['?demoLevel=1', '?demoLevel=3']) {
+    const demo = gameSession(search)
+    assert.equal(demo.initial.muted, false)
+    demo.write({ ...demo.initial, muted: true })
+    assert.equal(gameSession(search).initial.muted, false)
+  }
+  assert.deepEqual(map, saved)
+  assert.equal(gameSession('').initial.muted, true)
 })
 
 test('upgrade preserves the old collection, grants earned XP once and rejects stale writers', () => {

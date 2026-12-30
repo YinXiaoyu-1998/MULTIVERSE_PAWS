@@ -36,7 +36,7 @@
 .sp-pack {
   pointer-events: none;
   transform-style: preserve-3d;
-  animation: sp-arrive 0.57s cubic-bezier(0.34, 0.27, 0.15, 1) both;
+  animation: sp-arrive var(--sp-pack-arrive) cubic-bezier(0.34, 0.27, 0.15, 1) both;
 }
 .sp-pack-back,
 .sp-float {
@@ -60,7 +60,7 @@
   transform: rotateY(90deg);
   background: linear-gradient(90deg, #4b4380, #beb8e0 32%, #5f5799 55%, #241e52);
   clip-path: polygon(0 0, 100% 5%, 100% 95%, 0 100%);
-  animation: sp-fold 0.57s both;
+  animation: sp-fold var(--sp-pack-arrive) both;
 }
 .sp-pack::after {
   left: 100%;
@@ -93,7 +93,7 @@
     transform 0.13s ease-out,
     filter 0.14s;
 }
-.sp-idle .sp-float {
+.sp-idle[data-piles='false'] .sp-float {
   animation: sp-float 5.5s ease-in-out infinite;
 }
 @keyframes sp-arrive {
@@ -555,14 +555,16 @@
   z-index: 1;
 }
 .sp-pack-stage[data-piles='true'] .sp-float {
-  animation: none;
   transform: none;
   filter: drop-shadow(1px 2px 1px #281d152e) drop-shadow(3px 7px 6px #2d231e33);
+}
+.sp-idle[data-piles='true'] .sp-float {
+  filter: drop-shadow(2px 4px 3px #281d1524) drop-shadow(5px 15px 10px #2d231e3d);
 }
 .sp-pack-stage[data-piles='true'] .sp-hint {
   grid-area: 1 / 1;
   align-self: end;
-  margin: 0 0 clamp(6px, 2.5cqh, 24px);
+  margin: 0 0 clamp(14px, 2.5cqh, 24px);
   color: var(--sp-ink);
   font-size: clamp(13px, 2.35cqh, 18px);
   letter-spacing: .02em;

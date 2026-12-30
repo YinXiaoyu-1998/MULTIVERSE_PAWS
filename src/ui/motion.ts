@@ -1,5 +1,19 @@
 import { useSyncExternalStore, type CSSProperties } from 'react'
 
+// Sample one continuous wrist movement once. The browser interpolates it
+// without repainting the wrapper canvas on every frame.
+const inspectPack: Keyframe[] = Array.from({ length: 49 }, (_, i) => {
+  const t = (i % 48) * Math.PI / 24
+  const turn = Math.sin(t)
+  const lift = .68 * (Math.cos(2 * t) - 1)
+  const pitch = 1.6 * Math.sin(2 * t)
+  const yaw = -6 * turn
+  const roll = 1.55 * turn + .22 * (1 - Math.cos(t))
+  return {
+    transform: `translateY(${lift}%) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg)`,
+  }
+})
+
 // Timings shared by CSS, WAAPI, audio cues and interaction locks. Durations in ms, tap tolerance in CSS pixels.
 export const motion = {
   tapSlop: 8,
@@ -32,6 +46,8 @@ export const motion = {
     },
   },
   pack: {
+    arrive: 570,
+    inspect: { frames: inspectPack, duration: 6800 },
     align: 110, lead: 95, rip: 161, finishRip: 45, open: 694, reset: 180, reduced: 180,
     swap: 420,
     retire: 235,
@@ -42,7 +58,7 @@ export const motion = {
         { transform: `translateX(${-direction * 35}%) rotate(${-direction * 14}deg) scale(.65)`, opacity: 0 },
       ]
     },
-    lift(from: DOMRect, to: DOMRect, rotation = 0) {
+    lift(from: DOMRect, to: DOMRect, rotation = 0, pose = 'none') {
       const dx = from.left + from.width / 2 - to.left - to.width / 2
       const dy = from.top + from.height / 2 - to.top - to.height / 2
       const angle = dx < 0 ? -1 : 1
@@ -51,7 +67,7 @@ export const motion = {
           (rotation ? ` rotate(${rotation}deg)` : '') },
         { transform: `translate(${dx * .48}px, ${dy * .23}px) scale(.83) rotate(${angle * 9}deg)`, offset: .46 },
         { transform: `translate(0, -2%) scale(1.02) rotate(${-angle * 2}deg)`, offset: .78 },
-        { transform: 'none' },
+        { transform: pose },
       ]
     },
   },
