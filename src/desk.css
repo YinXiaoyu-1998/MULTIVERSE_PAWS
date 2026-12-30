@@ -23,17 +23,6 @@
 }
 .sp-paper .sp-stamp .sp-paw-mark { width: 32cqw; position: absolute; top: 12%; right: 5%; rotate: 9deg; }
 .sp-paper .sp-stamp .sp-wordmark { width: 65cqw; }
-.sp-paper .sp-stamp::after {
-  content: '';
-  position: absolute;
-  border-radius: 0 1.8cqw 1.8cqw 0;
-  left: 107.2%;
-  top: 24%;
-  width: 6cqw;
-  height: 18cqw;
-  background: #edb04a;
-  box-shadow: 0 21cqw #da7053, 0 42cqw #73b3b4;
-}
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .desk-album { transition: filter .22s; }
   .desk-album:has(:enabled:hover) { filter: brightness(1.09); }

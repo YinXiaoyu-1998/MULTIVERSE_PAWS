@@ -73,7 +73,7 @@ export function playerSession() {
 function demoPlayer(level: number) {
   const now = Date.now()
   const draw = random(123)
-  let player = restorePlayer({ muted: true }, now, draw)
+  let player = restorePlayer({}, now, draw)
   if (level === 1) return player
   for (let n = 0; n < 24 && levelOf(player) < level; n++) {
     const pending = reserve({ ...player, selected: firstPack, stock: { orbit: 1 } }, draw)

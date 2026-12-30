@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { Grid2X2, Grid3X3, Heart, LockKeyhole, X } from 'lucide-react'
+import { Grid2X2, Grid3X3, Heart, X } from 'lucide-react'
 import {
   BinderCover,
   binderPageRatio,
   CardBinder,
   cardGeometry,
-  SeriesCover,
+  type BinderBookmark,
   CardStack,
   Wordmark,
   CardBack,
@@ -15,7 +15,7 @@ import {
 } from './ui'
 import { seriesArt } from './art/expansions'
 import { DetailCard, Face, label, reveals } from './EditionCard'
-import { cards as library, packs, type Card } from './editions'
+import { cards as library, packs, ranks, type Card } from './editions'
 import type { PackSound } from './sound'
 
 type Likes = { likes: number[]; like: (id: number) => void }
@@ -66,15 +66,16 @@ export function Bookplate({ count }: { count: number }) {
   )
 }
 
-export function DeskAlbum({ ref, away, disabled, open }: {
+export function DeskAlbum({ ref, owned, away, disabled, open }: {
   ref?: Ref<HTMLDivElement>
+  owned: readonly number[]
   away: boolean
   disabled: boolean
   open: (source: HTMLElement) => void
 }) {
   return (
     <div className="desk-album" ref={ref} style={{ aspectRatio: binderPageRatio }} data-away={away}>
-      <BinderCover aria-label="打开桌角卡册" title="打开卡册" disabled={disabled}
+      <BinderCover tabs={seriesProgress(owned)} aria-label="打开桌角卡册" title="打开卡册" disabled={disabled}
         onClick={event => open(event.currentTarget.parentElement!)} />
     </div>
   )
@@ -82,46 +83,56 @@ export function DeskAlbum({ ref, away, disabled, open }: {
 
 function PocketCard({
   card,
-  owned,
   liked,
   open,
 }: {
   card: Card
-  owned: boolean
   liked: boolean
   open: (button: HTMLButtonElement) => void
 }) {
-  if (!owned)
-    return (
-      <div className="missing-card" aria-label={'未收集 NO. ' + card.serial}>
-        <LockKeyhole />
-        <span>NO. {card.serial}</span>
-      </div>
-    )
   return (
     <button
       className="sp-control pocket-card"
+      data-card-id={card.id}
       aria-label={label(card) + (liked ? ' 已收藏' : '')}
       onClick={(e) => open(e.currentTarget)}
     >
-      <Face card={card} still />
+      <Face card={card} still showSerial={false} />
       {liked && <Heart fill="currentColor" />}
     </button>
   )
 }
 
-// Each work starts a new page. Only its first nine-pocket sheet has a title card.
-export function albumPages(columns: 2 | 3) {
+// A work starts a new page. Dividers live outside the sleeves.
+export function albumPages(columns: 2 | 3, owned: readonly number[]) {
+  const collected = new Set(owned)
+  const capacity = columns ** 2
   return packs.flatMap((_, set) => {
-    const group = library.filter((card) => card.set === set)
-    const pages = []
-    for (let start = 0; start < group.length;) {
-      const heading = columns === 3 && start === 0
-      const cards = group.slice(start, start + columns ** 2 - Number(heading))
-      pages.push({ set, heading, cards })
-      start += cards.length
+    const group = library.filter(card => card.set === set && collected.has(card.id))
+      .sort((a, b) => ranks.indexOf(a.rank) - ranks.indexOf(b.rank) || a.id - b.id)
+    return Array.from({ length: Math.ceil(group.length / capacity) }, (_, i) => ({
+      set, cards: group.slice(i * capacity, (i + 1) * capacity),
+    }))
+  })
+}
+
+function seriesProgress(owned: readonly number[]) {
+  const collected = new Set(owned)
+  return packs.map(pack => ({
+    color: pack.tabColor,
+    count: pack.entries.filter(card => collected.has(card.id)).length,
+  }))
+}
+
+function albumBookmarks(groups: ReturnType<typeof albumPages>, owned: number[]): BinderBookmark[] {
+  // Leave an uncollected work's tab position free, without reserving a page.
+  return seriesProgress(owned).map((progress, set) => {
+    const pack = packs[set]
+    return {
+      ...progress, page: groups.findIndex(group => group.set === set),
+      name: pack.name, shortName: pack.offer?.name ?? pack.name, total: pack.entries.length,
+      get art() { return seriesArt(pack.id) },
     }
-    return pages
   })
 }
 
@@ -231,7 +242,6 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
       <PocketCard
         key={card.id}
         card={card}
-        owned={owned.includes(card.id)}
         liked={likes.likes.includes(card.id)}
         open={(button) => {
           origin.current = button
@@ -240,42 +250,23 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
       />
     )
   }
-  const capacity = columns ** 2
-  const favorites = library.filter((c) => owned.includes(c.id) && likes.likes.includes(c.id))
-  const groups = albumPages(columns)
-  const pages = onlyLiked
-    ? Array.from({ length: Math.ceil(favorites.length / capacity) }, (_, i) =>
-        favorites.slice(i * capacity, (i + 1) * capacity).map(pocket),
-      )
-    : groups.map(({ set, heading, cards }) => {
-        const slots = cards.map(pocket)
-        if (heading) {
-          const group = packs[set].entries
-          const count = group.filter((card) => owned.includes(card.id)).length
-          slots.unshift(
-            <SeriesCover
-              key="series"
-              art={seriesArt(packs[set].id)}
-              name={packs[set].name}
-              count={count}
-              total={group.length}
-            />,
-          )
-        }
-        return slots
-      })
+  const visible = onlyLiked ? owned.filter(id => likes.likes.includes(id)) : owned
+  const groups = albumPages(columns, visible)
+  const pages = groups.map(group => group.cards.map(pocket))
+  // The first blank sleeve opens normally even before the first pack.
+  if (!onlyLiked && !pages.length) pages.push([])
+
   function changeColumns(size: 2 | 3) {
     if (columns === size) return
-    const next = albumPages(size)
-    const remap = (position: Position) => {
+    function remap(position: Position, ids: readonly number[]) {
       if (typeof position !== 'number' || position < 0) return position
-      const anchor = groups[position].cards[0]
-      return next.findIndex((group) => group.cards.includes(anchor))
+      const before = albumPages(columns, ids)
+      const anchor = before[Math.min(position, before.length - 1)]?.cards[0]
+      if (!anchor) return 0
+      return albumPages(size, ids).findIndex(group => group.cards.includes(anchor))
     }
-    go(onlyLiked && typeof page === 'number' && page >= 0
-      ? Math.floor(page * capacity / size ** 2)
-      : remap(page))
-    remember(remap(savedPage))
+    go(remap(page, visible))
+    if (onlyLiked) remember(remap(savedPage, owned))
     resize(size)
   }
   return (
@@ -335,6 +326,7 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
             <CardBinder
               key={onlyLiked ? 'favorites' : 'album'}
               pages={pages}
+              bookmarks={onlyLiked ? undefined : albumBookmarks(groups, owned)}
               page={
                 typeof page === 'number'
                   ? Math.min(page, pages.length - 1)
@@ -367,7 +359,7 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
           }}
         >
           <div className="study" ref={study}>
-            <DetailCard card={detail} reduced={reduced} close={returnToAlbum}>
+            <DetailCard card={detail} reduced={reduced} close={returnToAlbum} showSerial={false}>
               <Favorite card={detail} {...likes} />
             </DetailCard>
           </div>

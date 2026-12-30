@@ -1,7 +1,7 @@
 export { NightSky, type NightSkyProps } from './NightSky'
 export { SeriesCover, type SeriesCoverProps } from './SeriesCover'
 export { CardInspector, type CardInspectorProps } from './CardInspector'
-export { CardBinder, BinderCover, type CardBinderProps } from './CardBinder'
+export { CardBinder, BinderCover, type BinderBookmark, type CardBinderProps } from './CardBinder'
 export { PackBox, type PackBoxProps } from './PackBox'
 export { PackOpener, type PackOpenerProps, type PackPrint } from './PackOpener'
 export { CardStack, type CardStackProps } from './CardStack'

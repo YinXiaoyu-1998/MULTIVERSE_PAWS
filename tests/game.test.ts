@@ -61,16 +61,32 @@ test('foil boundaries and whole-pack burst use the same result', () => {
   }
 })
 
-test('both album densities fit the full pool once, with no spill between series', () => {
+test('only owned cards create album pages, grouped by work and ordered by rank then id', () => {
+  const pageIds = (columns: 2 | 3, owned: readonly number[]) => albumPages(columns, owned)
+    .map(({ set, cards }) => [set, cards.map(card => card.id)])
+  const ten = Object.freeze([10, 2, 4, 7, 9, 5, 1, 3, 8, 6])
+  assert.deepEqual(pageIds(3, ten), [[0, [1, 3, 6, 4, 8, 9, 5, 7, 2]], [0, [10]]])
+  assert.deepEqual(pageIds(2, ten), [[0, [1, 3, 6, 4]], [0, [8, 9, 5, 7]], [0, [2, 10]]])
   for (const size of [2, 3] as const) {
-    const pages = albumPages(size)
+    assert.deepEqual(albumPages(size, []), [])
+    assert.deepEqual(pageIds(size, [26, 13, 4, 19, 1]), [[0, [1, 4]], [1, [19, 13]], [2, [26]]])
+    assert.deepEqual(pageIds(size, [61, 25, 61]), [[2, [25]], [4, [61]]])
+  }
+})
+
+test('both album densities fit the full pool once, with no spill between series', () => {
+  const ordered = packs.flatMap((_, set) => ['N', 'R', 'SR', 'SSR', 'UR'].flatMap(rank =>
+    cards.filter(card => card.set === set && card.rank === rank)))
+  for (const size of [2, 3] as const) {
+    const pages = albumPages(size, cards.map(card => card.id).reverse())
     assert.equal(pages.length, size === 2 ? 16 : 10)
-    assert.deepEqual(pages.flatMap((p) => p.cards), cards)
+    assert.deepEqual(pages.flatMap((p) => p.cards), ordered)
     for (const [i, page] of pages.entries()) {
-      assert.ok(page.cards.length + Number(page.heading) <= size ** 2)
-      assert.equal(page.heading, size === 3 && pages[i - 1]?.set !== page.set)
+      assert.ok(!('heading' in page))
+      assert.ok(page.cards.length > 0 && page.cards.length <= size ** 2)
+      if (pages[i + 1]?.set === page.set) assert.equal(page.cards.length, size ** 2)
       assert.ok(page.cards.every((card) => card.set === page.set))
     }
-    assert.equal(pages.at(-1)?.cards.at(-1)?.name, '空条徐伦')
+    assert.equal(pages.at(-1)?.cards.at(-1)?.name, '空条承太郎')
   }
 })

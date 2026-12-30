@@ -8,14 +8,15 @@ import type { Card } from './editions'
 export const reveals = { N: 'flip', R: 'flip', SR: 'foil', SSR: 'foil', UR: 'foil' } as const
 const signature = { pose: 'signature' } as const
 
-export function Face({ card, still = false, perform = false, foil = reveals[card.rank] === 'foil' }: {
+export function Face({ card, still = false, perform = false, showSerial = true, foil = reveals[card.rank] === 'foil' }: {
   card: Card
+  showSerial?: boolean
   still?: boolean
   perform?: boolean
   foil?: boolean
 }) {
   return (
-    <ProfileFace card={card} foil={!still && foil}>
+    <ProfileFace card={card} showSerial={showSerial} foil={!still && foil}>
       <PortraitArtwork card={card.portrait} reduced={still} playback={perform ? signature : undefined} decorative />
     </ProfileFace>
   )
@@ -35,8 +36,9 @@ export function CardTraits({ card }: { card: Card }) {
   )
 }
 
-export function DetailCard({ card, reduced, close, closeLabel = '返回卡册', children }: {
+export function DetailCard({ card, reduced, close, closeLabel = '返回卡册', showSerial = true, children }: {
   closeLabel?: string
+  showSerial?: boolean
   children?: ReactNode
   card: Card
   reduced: boolean
@@ -50,12 +52,12 @@ export function DetailCard({ card, reduced, close, closeLabel = '返回卡册', 
           <X />
         </RoundButton>
         <CardInspector key={replay} reduced={reduced}>
-          <Face card={card} still={reduced} perform={!reduced || replay % 2 === 1} />
+          <Face card={card} showSerial={showSerial} still={reduced} perform={!reduced || replay % 2 === 1} />
         </CardInspector>
         {children}
       </div>
       <div className="detail-notes">
-        <small><span>NO. {card.serial}</span>　{card.pack.name}　{card.portrait.breed}</small>
+        <small>{showSerial && <><span>NO. {card.serial}</span>　</>}{card.pack.name}　{card.portrait.breed}</small>
         <h3>{card.name}</h3>
         <CardTraits card={card} />
         <p>{card.story}</p>

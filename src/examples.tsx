@@ -58,7 +58,7 @@ const sections = [
   {
     name: '封面',
     icon: GalleryVerticalEnd,
-    info: '点卡包试撕，点卡册扉页查看该系列的正式卡片。',
+    info: '点卡包试撕，点书签原图查看该系列的正式卡片。',
   },
   {
     name: '图鉴',
@@ -78,7 +78,7 @@ const sections = [
   {
     name: '撕包',
     icon: PackageOpen,
-    info: '点桌边包堆换款，或打开卡包盒按分类挑选。50 款示例用编号区分重复包装。点封条或向右撕开。',
+    info: '中央卡包会轻轻转动。点左下角的卡册，试试按侧边书签翻到不同作品。50 款示例用编号区分重复包装。',
   },
   { name: '货架', icon: Store, info: '包装下方展示同款卡面宝石。点包装可试撕，不消耗游戏库存。' },
   { name: '揭牌', icon: Blend, info: '选择渐显、翻面或闪卡，随机揭开一张角色卡。再次点按可以换一张。' },
@@ -298,6 +298,8 @@ function boxSamples() {
   })
 }
 
+const sampleCollection = [1, 4, 7, 12, 14, 25, 38, 50]
+
 function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => void; initial: number | SpecialPack | 'box' }) {
   const [many, setMany] = useState(initial === 'box')
   const prints = useMemo(() => {
@@ -343,9 +345,9 @@ function TearDemo({ reduced, opened, initial }: PreviewProps & { opened: () => v
           opened()
         }}
       />
-      <DeskAlbum away={!!album} disabled={busy} open={showAlbum} />
+      <DeskAlbum owned={sampleCollection} away={!!album} disabled={busy} open={showAlbum} />
       {album && <Album entry={album} reduced={reduced} close={() => showAlbum(null)}
-        owned={[1, 4, 7, 12, 14, 25, 38, 50]} likes={likes}
+        owned={sampleCollection} likes={likes}
         like={id => setLikes(ids => ids.includes(id) ? ids.filter(n => n !== id) : [...ids, id])} />}
       <div className="variants">
         <button type="button" className="sp-control sp-pill" disabled={busy} aria-pressed={many}

@@ -28,7 +28,7 @@ export function CoverGallery({ tear, browse }: CoversProps) {
     <section className="edition-page covers" aria-label="扩展包封面对照">
       <div className="edition-heading">
         <h2>扩展包封面</h2>
-        <span>卡册扉页以未收集为例</span>
+        <span>系列书签原图，示例进度为零</span>
       </div>
       <div className="cover-pairs">
         {packs.map((pack, index) => (

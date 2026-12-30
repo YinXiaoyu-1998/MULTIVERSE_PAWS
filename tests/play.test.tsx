@@ -4,9 +4,9 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { Gallery } from '../src/examples'
 import { Pack } from '../src/Pack'
-import { Album, Deck } from '../src/Deck'
+import { Album, Deck, DeskAlbum } from '../src/Deck'
 import { PackSound } from '../src/sound'
-import { cards as library, draw } from '../src/game'
+import { cards as library, draw, packs } from '../src/game'
 import { portraitPixels } from '../src/art/portraitPixels'
 import { cyberpunkPortraits, marvelPortraits, portraits, type StudyCard } from '../src/art/portraits'
 import { NightSky, CardBinder, CardInspector, CardStack, PackOpener, cardGeometry, motion } from '../src/ui'
@@ -946,7 +946,7 @@ test('swipes from the binding margin and backdrop clicks never close the album',
       fireEvent.click(start, { detail: 1 })
       tick()
       assert.equal(closed, 0, kind + ' ' + zone)
-      assert.ok(ui.getByText('1 / 10'))
+      assert.ok(ui.getByText('1 / 1'))
       assert.equal(ui.queryByLabelText('返回卡册'), null)
     }
   }
@@ -962,6 +962,296 @@ test('swipes from the binding margin and backdrop clicks never close the album',
   assert.equal(closed, 1)
 })
 
+const fullCollection = library.map(card => card.id)
+
+function assertUnnumbered(root: Element) {
+  assert.doesNotMatch(root.textContent!, /NO\.\s*\d+/i)
+  assert.equal(root.querySelector('.missing-card, .lucide-lock-keyhole, [aria-label*="未收集"], [aria-label*="NO."]'), null)
+}
+
+function assertPockets(root: Element, face: string, ids: number[], capacity = 9) {
+  const pockets = [...root.querySelectorAll(face + ' .sp-pocket')]
+  assert.equal(pockets.length, capacity, face)
+  assertUnnumbered(root)
+  assert.deepEqual(pockets.map(pocket => {
+    if (!pocket.firstChild) return null
+    const button = pocket.querySelector<HTMLButtonElement>('button.pocket-card[data-card-id]')
+    assert.ok(button, 'a pocket must be empty or contain an owned card')
+    const id = Number(button.dataset.cardId)
+    assert.ok(button.getAttribute('aria-label')?.includes(library[id - 1].name))
+    return id
+  }), [...ids, ...Array(capacity - ids.length).fill(null)], face)
+}
+
+function assertBookmarkSheets(book: Element, {
+  left = [], turning = [], right = [],
+}: { left?: number[], turning?: number[], right?: number[] }) {
+  const tabs = book.querySelectorAll<HTMLElement>('button.sp-bookmark')
+  assert.equal(tabs.length, left.length + right.length + 2 * turning.length)
+  function check(face: string, sets: number[]) {
+    const marks = [...tabs].filter(tab => tab.closest('.sp-sheet' + face))
+    assert.deepEqual(
+      marks.map(tab => [tab.getAttribute('aria-label'), tab.style.gridRow, tab.style.getPropertyValue('--sp-tab-color')]),
+      sets.map(set => ['翻到' + packs[set].name, String(set + 1), packs[set].tabColor]),
+      face,
+    )
+  }
+  check('.sp-left:not(.sp-turning)', left)
+  check('.sp-right:not(.sp-turning)', right)
+  // Both faces must carry the same tabs as the leaf crosses the spine.
+  check('.sp-right.sp-turning', turning)
+  check('.sp-left.sp-turning', turning)
+}
+
+test('only collected works add tabs to the desk, boards and sleeves without moving other tabs', () => {
+  mockDialog()
+  const renderAlbum = (owned: number[]) => <>
+    <DeskAlbum owned={owned} away={false} disabled={false} open={() => {}} />
+    <Album reduced owned={owned} likes={[]} like={() => {}} close={() => {}} />
+  </>
+  const ui = render(renderAlbum([]))
+  const book = ui.container.querySelector('.sp-book')!
+  const click = (name: string) => fireEvent.click(ui.getByLabelText(name))
+  const colors = (root: Element) => [...root.querySelectorAll<HTMLElement>('.sp-cover-tabs i')].map(tab => tab.style.gridRow)
+  const desk = ui.getByLabelText('打开桌角卡册')
+  assert.equal(ui.container.querySelectorAll('.sp-cover-tabs').length, 0)
+  click('翻开封面')
+  assert.equal(book.querySelectorAll('.sp-bookmarks').length, 0)
+  assert.equal(book.hasAttribute('data-indexed'), false)
+  assert.ok(ui.getByText('1 / 1'))
+  assertPockets(book, '.sp-right', [])
+  click('四宫格')
+  assertPockets(book, '.sp-right', [], 4)
+  click('九宫格')
+  ui.rerender(renderAlbum([1, 2, 3, 4, 5]))
+  assertBookmarkSheets(book, { right: [0] })
+  assertPockets(book, '.sp-right', [1, 3, 4, 5, 2])
+  assert.deepEqual(colors(desk), ['1'])
+  assert.match(ui.getByLabelText('翻到' + packs[0].name).textContent!, /5 \/ 12/)
+  click('上一页')
+  assert.deepEqual(colors(book), ['1'])
+  ui.rerender(renderAlbum([1, 2, 3, 4, 5, 50]))
+  assert.deepEqual(colors(desk), ['1', '5'])
+  assert.deepEqual(colors(book), ['1', '5'])
+  click('翻开封面')
+  assertBookmarkSheets(book, { right: [0, 4] })
+  click('翻到' + packs[4].name)
+  assert.ok(ui.getByText('2 / 2'))
+  assertPockets(book, '.sp-left', [50])
+  assertBookmarkSheets(book, { left: [0, 4] })
+  click('合上封底')
+  assert.deepEqual(colors(book), ['1', '5'])
+  click('翻开封底')
+  click('翻到' + packs[0].name)
+  click('四宫格')
+  assert.ok(ui.getByText('1 / 3'))
+  click('翻到' + packs[4].name)
+  assertBookmarkSheets(book, { left: [0], right: [4] })
+  assertPockets(book, '.sp-left', [2], 4)
+  assertPockets(book, '.sp-right', [50], 4)
+  click('翻到' + packs[0].name)
+  ui.rerender(renderAlbum([25]))
+  assertBookmarkSheets(book, { right: [2] })
+  assert.equal(ui.getByLabelText('翻到' + packs[2].name).getAttribute('aria-current'), 'page')
+  assertPockets(book, '.sp-right', [25], 4)
+})
+
+test('three sparse works fill separate faces and both bookmarks on the first leaf travel with it', () => {
+  mockDialog()
+  const ui = render(<Album owned={[26, 13, 4, 19, 1]} likes={[]} like={() => {}} close={() => {}} />)
+  const book = ui.container.querySelector<HTMLElement>('.sp-book')!
+  book.getBoundingClientRect = () => new window.DOMRect(100, 0, 800, 560)
+  const first = { right: [0, 1, 2] }
+  function checkTurn() {
+    assertBookmarkSheets(book, { turning: [0, 1], right: [2] })
+    assertPockets(book, '.sp-turning.sp-right', [1, 4])
+    assertPockets(book, '.sp-turning.sp-left', [19, 13])
+    assertPockets(book, '.sp-right:not(.sp-turning)', [26])
+  }
+  assert.equal(book.querySelectorAll('.sp-cover-tabs i').length, 3)
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  assert.equal(book.querySelector('.sp-turning .sp-cover-tabs'), null)
+  assertBookmarkSheets(book, first)
+  tick()
+  assert.ok(ui.getByText('1 / 3'))
+  assertPockets(book, '.sp-right', [1, 4])
+  pointer(book, 'pointerdown', 800, 0)
+  pointer(book, 'pointermove', 680, 400)
+  checkTurn()
+  pointer(book, 'pointercancel', 680, 500)
+  tick()
+  assertBookmarkSheets(book, first)
+
+  fireEvent.click(ui.getByLabelText('翻到' + packs[2].name))
+  checkTurn()
+  tick()
+  assert.ok(ui.getByText('2–3 / 3'))
+  assertBookmarkSheets(book, { left: [0, 1], right: [2] })
+  assertPockets(book, '.sp-left', [19, 13])
+  assertPockets(book, '.sp-right', [26])
+  fireEvent.click(ui.getByLabelText('翻到' + packs[0].name))
+  checkTurn()
+  tick()
+  assert.ok(ui.getByText('1 / 3'))
+  assertPockets(book, '.sp-right', [1, 4])
+  assertBookmarkSheets(book, first)
+})
+
+test('album bookmarks show collection progress and turn directly to each series without taking a pocket', () => {
+  mockDialog()
+  const ui = render(<Album owned={[1, 9, 13, 25, 38, 50, 58, 61]} likes={[]} like={() => {}} close={() => {}} />)
+  const book = ui.container.querySelector('.sp-book')!
+  const bookmark = (set: number) => ui.getByRole('button', { name: '翻到' + packs[set].name })
+  const current = () => [...ui.container.querySelectorAll('.sp-bookmark[aria-current="page"]')]
+    .map(tab => tab.getAttribute('aria-label'))
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
+  assert.equal(ui.container.querySelectorAll('button.sp-bookmark').length, 5)
+  for (const [set, count] of [2, 1, 1, 1, 3].entries()) {
+    const tab = bookmark(set)
+    assert.equal(tab.closest('.sp-pocket'), null)
+    const progress = count + ' / ' + packs[set].entries.length
+    assert.ok(tab.textContent?.includes(progress) || tab.getAttribute('aria-description')?.includes(progress))
+  }
+  assert.deepEqual(current(), ['翻到' + packs[0].name])
+  assertPockets(book, '.sp-right', [1, 9])
+  fireEvent.click(bookmark(4))
+  assert.equal(book.getAttribute('data-turn'), '1')
+  assertBookmarkSheets(book, { turning: [0, 1, 2, 3], right: [4] })
+  assertPockets(book, '.sp-turning.sp-right', [1, 9])
+  assertPockets(book, '.sp-turning.sp-left', [38])
+  assertPockets(book, '.sp-right:not(.sp-turning)', [50, 58, 61])
+  assert.equal(book.querySelector('.sp-pocket .sp-series-cover, .sp-pocket .sp-back'), null)
+  tick()
+  assert.ok(ui.getByText('4–5 / 5'))
+  assertBookmarkSheets(book, { left: [0, 1, 2, 3], right: [4] })
+  assert.deepEqual(current(), ['翻到' + packs[4].name])
+  assertPockets(book, '.sp-right', [50, 58, 61])
+
+  fireEvent.click(bookmark(2))
+  assert.equal(book.getAttribute('data-turn'), '-1')
+  assertBookmarkSheets(book, { left: [0, 1], turning: [2, 3], right: [4] })
+  assert.equal(book.querySelector('.sp-turning.sp-left')?.getAttribute('data-page'), '3')
+  assert.equal(book.querySelector('.sp-turning.sp-right')?.getAttribute('data-page'), '2')
+  tick()
+  assert.ok(ui.getByText('2–3 / 5'))
+  assertBookmarkSheets(book, { left: [0, 1], right: [2, 3, 4] })
+  assert.deepEqual(current(), ['翻到' + packs[2].name])
+  assertPockets(book, '.sp-right', [25])
+  assert.equal(book.querySelector('.sp-turning'), null)
+})
+
+function mockNarrowAlbum(t: TestContext) {
+  mockDialog()
+  const original = globalThis.ResizeObserver
+  t.after(() => { globalThis.ResizeObserver = original })
+  globalThis.ResizeObserver = class {
+    constructor(private callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      if (!target.matches('.sp-desk')) return
+      const contentRect = new window.DOMRect(0, 0, 390, 650)
+      this.callback([{ target, contentRect } as ResizeObserverEntry], this)
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
+test('a four-pocket verso bookmark turns with its leaf and stays left while the camera pans', t => {
+  mockNarrowAlbum(t)
+  const ui = render(<Album owned={[1, 13, 25, 38, 50]} likes={[]} like={() => {}} close={() => {}} />)
+  const book = ui.container.querySelector<HTMLElement>('.sp-book')!
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  tick()
+  fireEvent.click(ui.getByLabelText('四宫格'))
+  fireEvent.click(ui.getByLabelText('翻到' + packs[1].name))
+  assertBookmarkSheets(book, { turning: [0, 1], right: [2, 3, 4] })
+  tick()
+  assert.ok(ui.getByText('2 / 5'))
+  assertPockets(book, '.sp-left', [13], 4)
+  assertPockets(book, '.sp-right', [25], 4)
+  const spread = { left: [0, 1], right: [2, 3, 4] }
+  assertBookmarkSheets(book, spread)
+  fireEvent.click(ui.getByLabelText('下一页'))
+  assert.equal(book.dataset.pan, '1')
+  assertBookmarkSheets(book, spread)
+  tick()
+  assert.ok(ui.getByText('3 / 5'))
+  assertBookmarkSheets(book, spread)
+})
+
+test('narrow reduced-motion album jumps to the exact bookmarked face and remaps by its first card', t => {
+  mockNarrowAlbum(t)
+  const ui = render(<Album reduced owned={fullCollection} likes={[]} like={() => {}} close={() => {}} />)
+  const click = (name: string) => {
+    const control = ui.getByLabelText(name)
+    assert.equal(control.closest('[inert]'), null, name)
+    fireEvent.click(control)
+  }
+  click('翻开封面')
+  click('四宫格')
+  click('翻到' + packs[4].name)
+  assert.ok(ui.getByText('14 / 16'))
+  assertPockets(ui.container, '.sp-left', [50, 54, 55, 56], 4)
+  assertPockets(ui.container, '.sp-right', [57, 60, 51, 58], 4)
+  click('下一页')
+  assert.ok(ui.getByText('15 / 16'))
+  click('下一页')
+  assertPockets(ui.container, '.sp-left', [61, 53, 59, 52], 4)
+  click('九宫格')
+  assert.ok(ui.getByText('9 / 10'))
+  assertPockets(ui.container, '.sp-right', [50, 54, 55, 56, 57, 60, 51, 58, 61])
+  click('上一页')
+  assert.ok(ui.getByText('8 / 10'))
+  click('查看第 9 页')
+  click('下一页')
+  assert.ok(ui.getByText('10 / 10'))
+  click('翻到' + packs[4].name)
+  assert.ok(ui.getByText('9 / 10'))
+  click('查看第 8 页')
+  click('翻到' + packs[0].name)
+  assert.ok(ui.getByText('1 / 10'))
+  assert.equal(frames.size, 0)
+})
+
+test('ten owned cards from a single work wrap after the ninth and leave eight empty sleeves', () => {
+  mockDialog()
+  const ui = render(<Album reduced owned={[10, 2, 4, 7, 9, 5, 1, 3, 8, 6]} likes={[]} like={() => {}} close={() => {}} />)
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  assert.ok(ui.getByText('1 / 2'))
+  assertBookmarkSheets(ui.container, { right: [0] })
+  assertPockets(ui.container, '.sp-right', [1, 3, 6, 4, 8, 9, 5, 7, 2])
+  fireEvent.click(ui.getByLabelText('下一页'))
+  assert.ok(ui.getByText('2 / 2'))
+  assertBookmarkSheets(ui.container, { left: [0] })
+  assertPockets(ui.container, '.sp-left', [10])
+  assert.ok(ui.getByLabelText('合上封底'))
+})
+
+test('favorites keep one work per face in rank order and remap both views on a density change', t => {
+  mockNarrowAlbum(t)
+  const ui = render(<Album reduced owned={fullCollection} likes={[14, 10, 3, 19, 1, 7, 4, 2, 6, 8, 5, 9]}
+    like={() => {}} close={() => {}} />)
+  const click = (name: string) => fireEvent.click(ui.getByLabelText(name))
+  click('翻开封面')
+  click('翻到' + packs[4].name)
+  assert.ok(ui.getByText('9 / 10'))
+  click('只看收藏')
+  assert.equal(ui.container.querySelector('.sp-bookmark'), null)
+  assert.ok(ui.getByText('1 / 3'))
+  assertPockets(ui.container, '.sp-right', [1, 3, 6, 4, 8, 9, 5, 7, 2])
+  click('下一页')
+  assertPockets(ui.container, '.sp-left', [10])
+  assertPockets(ui.container, '.sp-right', [19, 14])
+  click('四宫格')
+  assert.ok(ui.getByText('3 / 4'))
+  assertPockets(ui.container, '.sp-right', [2, 10], 4)
+  assert.equal(ui.container.querySelector('.sp-bookmark'), null)
+  click('只看收藏')
+  assert.ok(ui.getByText('14 / 16'))
+  assertPockets(ui.container, '.sp-left', [50, 54, 55, 56], 4)
+})
+
 test('album keeps the selected series and restores the spread after removing the last favorite', () => {
   mockDialog()
   const sound = new PackSound()
@@ -969,7 +1259,7 @@ test('album keeps the selected series and restores the spread after removing the
     const [likes, setLikes] = React.useState([17])
     return (
       <Album
-        owned={[1, 17]}
+        owned={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17]}
         likes={likes}
         sound={sound}
         like={(id) => setLikes(likes.filter((n) => n !== id))}
@@ -981,25 +1271,29 @@ test('album keeps the selected series and restores the spread after removing the
   assert.ok(ui.getByText('封面'))
   fireEvent.click(ui.getByLabelText('翻开封面'))
   tick()
-  assert.ok(ui.getByText('1 / 10'))
+  assert.ok(ui.getByText('1 / 3'))
   fireEvent.click(ui.getByLabelText('下一页'))
   tick()
-  assert.ok(ui.getByText('2–3 / 10'))
+  assert.ok(ui.getByText('2–3 / 3'))
   fireEvent.click(ui.getByLabelText('四宫格'))
-  assert.ok(ui.getByText('2–3 / 16'))
+  assert.ok(ui.getByText('2–3 / 4'))
   fireEvent.click(ui.getByLabelText('下一页'))
   tick()
-  assert.ok(ui.getByText('4–5 / 16'))
+  assert.ok(ui.getByText('4 / 4'))
   fireEvent.click(ui.getByLabelText('只看收藏'))
+  assert.equal(ui.container.querySelector('.sp-bookmark'), null)
   assert.equal(ui.container.querySelectorAll('.pocket-card').length, 1)
   fireEvent.click(ui.getByLabelText(/雷神/))
-  assert.ok(ui.getByText('NO. 017'))
+  assertUnnumbered(ui.container)
+  assert.ok(ui.getByRole('heading', { name: '雷神' }))
   assert.ok(ui.container.querySelector('.detail .sp-trait-frame'))
   fireEvent.click(ui.getByLabelText('取消收藏'))
   fireEvent.click(ui.getByLabelText('返回卡册'))
   assert.ok(ui.getByText(/点亮卡牌/))
+  assert.equal(ui.container.querySelector('.sp-bookmark'), null)
   fireEvent.click(ui.getByLabelText('只看收藏'))
-  assert.ok(ui.getByText('4–5 / 16'))
+  assert.ok(ui.getByText('4 / 4'))
+  assert.equal(ui.container.querySelectorAll('.sp-bookmark').length, 2)
   assert.ok(ui.getByLabelText(/雷神/))
   assert.ok(ui.container.querySelector('.pocket-card .sp-trait-frame'))
   assert.equal(ui.container.querySelectorAll('.pocket-card > svg').length, 0)
@@ -1119,20 +1413,22 @@ test('the last sleeve turns over a fixed lining before the board can close', () 
   assert.ok(ui.getByText('封底'))
 })
 
-test('album retains the final four portraits beside the back lining at either density', () => {
+test('album retains the final three or four portraits beside the back lining at each density', () => {
   mockDialog()
-  const ui = render(<Album owned={[61]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
+  const ui = render(<Album owned={fullCollection} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
   const click = (name: string) => {
     fireEvent.click(ui.getByLabelText(name))
     tick()
   }
   for (let i = 0; i < 6; i++) click('下一页')
   assert.ok(ui.getByText('10 / 10'))
-  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 5)
+  assertPockets(ui.container, '.sp-left', [53, 59, 52])
+  assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 6)
   assert.equal(ui.container.querySelector('.sp-back'), null)
-  assert.ok(ui.getByLabelText(/空条徐伦/))
+  assert.ok(ui.getByLabelText(/空条承太郎/))
   click('四宫格')
   assert.ok(ui.getByText('16 / 16'))
+  assertPockets(ui.container, '.sp-left', [61, 53, 59, 52], 4)
   assert.equal(ui.container.querySelectorAll('.sp-left .sp-pocket:empty').length, 0)
   assert.ok(ui.getByLabelText(/空条徐伦/))
   click('合上封底')
@@ -1148,13 +1444,14 @@ test('the binder and replayable detail show the same edition, including both Luf
   const ui = render(<Album owned={[25, 26, 37]} likes={[]} sound={new PackSound()} like={()=>{}} close={()=>{}} />)
   const next = () => { fireEvent.click(ui.getByLabelText('下一页')); tick() }
   next()
-  next()
-  next()
+  assert.ok(ui.getByText('1 / 1'))
+  assertPockets(ui.container, '.sp-right', [37, 25, 26])
   for (const card of library.filter((card) => card.name.includes('路飞'))) {
     const pocket = ui.getByRole('button', { name: new RegExp(card.name) })
     const appearance = card.rank + '，' + card.traits.join('、')
     assert.ok(within(pocket).getByLabelText(appearance))
     fireEvent.click(pocket)
+    assertUnnumbered(ui.container)
     const detail = within(ui.container.querySelector<HTMLElement>('.detail')!)
     assert.ok(detail.getByLabelText(appearance))
     assert.ok(detail.getByText(card.story))
@@ -1164,11 +1461,10 @@ test('the binder and replayable detail show the same edition, including both Luf
     fireEvent.click(detail.getByLabelText('返回卡册'))
     assert.equal(document.activeElement, pocket)
   }
-  next()
   assert.ok(ui.getByLabelText(/马歇尔·D·蒂奇/))
   fireEvent.click(ui.getByLabelText('四宫格'))
-  assert.ok(ui.getByText('8–9 / 16'))
-  next()
+  assert.ok(ui.getByText('1 / 1'))
+  assertPockets(ui.container, '.sp-right', [37, 25, 26], 4)
   assert.ok(ui.getByLabelText(/马歇尔·D·蒂奇/))
 })
 
@@ -1629,7 +1925,7 @@ test('album rotates only the enlarged card and preserves the current page and fo
   assert.ok(ui.getByLabelText('翻到正面'))
   fireEvent.click(ui.getByLabelText('返回卡册'))
   assert.equal(document.activeElement, original)
-  assert.ok(ui.getByText('1 / 10'))
+  assert.ok(ui.getByText('1 / 1'))
   fireEvent.click(original)
   assert.ok(ui.getByLabelText('查看卡背'))
 })
@@ -1977,6 +2273,54 @@ test('accepted profiles filter, enlarge, step through both forms, and switch to 
   assert.equal(frames.size, 0)
 })
 
+test('only the held pack sways, settles for a tear and resumes after cancellation', t => {
+  const actions: { target: HTMLElement; frames: Keyframe[]; options: KeyframeAnimationOptions; stopped: boolean }[] = []
+  t.mock.method(window.HTMLElement.prototype, 'animate', function (
+    this: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions,
+  ) {
+    const action = { target: this, frames, options, stopped: false }
+    actions.push(action)
+    return { cancel() { action.stopped = true } }
+  })
+  const prints = [0, 1].map(id => ({ id, label: '样本' + id, front: document.createElement('canvas'), quantity: 2 }))
+  const show = (selected: number, reduced = false, previewProgress?: number) =>
+    <PackOpener piles prints={prints} selected={selected} reduced={reduced} previewProgress={previewProgress}
+      onSelect={() => {}} onOpen={() => {}} />
+  const view = render(show(0))
+  const running = () => actions.filter(a => !a.stopped && a.options.iterations === Infinity)
+  const [idle] = running()
+  assert.equal(running().length, 1)
+  assert.equal(idle.target, view.container.querySelector('.sp-float'))
+  assert.equal(idle.options.duration, motion.pack.inspect.duration)
+  assert.deepEqual(idle.frames[0], idle.frames.at(-1))
+  const yaw = idle.frames.map(k => Number(String(k.transform).match(/rotateY\(([^d]+)deg\)/)?.[1]))
+  assert.ok(Math.min(...yaw) < 0 && Math.max(...yaw) > 0)
+  assert.ok(yaw.every(n => Math.abs(n) <= 8))
+  assert.ok(idle.frames.some(frame => String(frame.transform).includes('translateY(-')))
+  view.rerender(show(0))
+  assert.equal(running()[0], idle)
+  const seal = view.getByLabelText(/撕开样本0/)
+  fireEvent.pointerDown(seal, { pointerType: 'touch', clientX: 20 })
+  assert.equal(running().length, 0)
+  assert.equal(actions.at(-1)?.options.duration, motion.pack.align)
+  assert.equal(actions.at(-1)?.frames.at(-1)?.transform, 'none')
+  fireEvent.pointerCancel(seal, { pointerType: 'touch' })
+  tick()
+  assert.equal(running().length, 1)
+  const previous = running()[0]
+  view.rerender(show(1))
+  assert.ok(previous.stopped)
+  assert.equal(running().length, 1)
+  view.rerender(show(1, true))
+  assert.equal(running().length, 0)
+  view.rerender(show(1, false, .55))
+  assert.equal(running().length, 0)
+  view.rerender(show(1))
+  assert.equal(running().length, 1)
+  view.unmount()
+  assert.equal(running().length, 0)
+})
+
 test('pack caption and edge hints never expand the tear target or reveal the contents', () => {
   const opened: string[] = []
   const prints = ['春', '夏'].map(label => ({ label, id: label, front: document.createElement('canvas') }))
@@ -1995,6 +2339,57 @@ test('pack caption and edge hints never expand the tear target or reveal the con
   fireEvent.click(view.getByLabelText('撕开春卡包顶部封条'))
   tick()
   assert.deepEqual(opened, ['春'])
+})
+
+test('the first interaction schedules a sound, mute stops it and unmuting restores it', async t => {
+  const { Play } = await import('../src/Play')
+  const audio = Object.getOwnPropertyDescriptor(window, 'AudioContext')
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (audio) Object.defineProperty(window, 'AudioContext', audio)
+    else Reflect.deleteProperty(window, 'AudioContext')
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const starts: number[] = []
+  const param = () => ({
+    value: 0, cancelScheduledValues() {}, exponentialRampToValueAtTime() {},
+    setValueAtTime(value: number) { this.value = value },
+  })
+  const output = param()
+  class TestAudioContext {
+    currentTime = 0
+    state = 'running'
+    destination = {}
+    master = true
+    createGain() {
+      const gain = this.master ? output : param()
+      this.master = false
+      return { gain, connect() {} }
+    }
+    createOscillator() {
+      return { frequency: param(), connect() {}, start() { starts.push(output.value) }, stop() {} }
+    }
+  }
+  Object.defineProperty(window, 'AudioContext', { configurable: true, value: TestAudioContext })
+  const values = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  } })
+  const ui = render(<Play />)
+  const click = (name: string) => fireEvent.click(ui.getByRole('button', { name, exact: true }))
+  assert.ok(ui.getByLabelText('关闭音效'))
+  assert.deepEqual(starts, [])
+  click('商店')
+  assert.ok(starts[0] > 0)
+  click('关闭音效')
+  assert.equal(output.value, 0)
+  click('开包')
+  assert.equal(starts.length, 1)
+  click('开启音效')
+  assert.ok(starts[1] > 0)
+  assert.ok(ui.getByLabelText('关闭音效'))
 })
 
 test('the old bag link falls back to the desk with the named odds shortcut and three tabs', async t => {
@@ -2017,6 +2412,7 @@ test('the old bag link falls back to the desk with the named odds shortcut and t
   const click = (name: string | RegExp) => fireEvent.click(page.getByRole('button', { name }))
   assert.ok(page.getByLabelText('撕开星轨包顶部封条'))
   assert.equal(page.queryByLabelText('选择卡包'), null)
+  assert.equal(page.container.querySelectorAll('.sp-cover-tabs').length, 0)
   assert.equal(page.container.querySelector('.pixel-icon, [shape-rendering="crispEdges"]'), null)
   const nav = within(page.getByRole('navigation', { name: '游戏导航' }))
   assert.deepEqual(nav.getAllByRole('button').map(button => button.getAttribute('aria-label')), ['开包', '奖杯', '商店'])
@@ -2045,7 +2441,7 @@ test('desk and header carry the same cover, open to the first leaf and put it ba
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   const map = new Map<string, string>()
   const player = restorePlayer({
-    xp: xpForLevel(17), owned: [4, 12, 20], stock: { orbit: 4, marvel: 3, cup: 2, 'premium-marvel': 1 },
+    xp: xpForLevel(17), owned: [4, 20, 25], stock: { orbit: 4, marvel: 3, cup: 2, 'premium-marvel': 1 },
     selected: 'special:marvel', muted: true,
   })
   map.set(playerKey, JSON.stringify(player))
@@ -2072,6 +2468,7 @@ test('desk and header carry the same cover, open to the first leaf and put it ba
   const shelf = () => dialog().querySelector('.sp-book')!
   const current = () => JSON.parse(map.get(playerKey)!)
   assert.ok(corner.querySelector('.sp-stamp'))
+  assert.equal(corner.querySelectorAll('.sp-cover-tabs i').length, 3)
   assert.equal(view.container.querySelector('.pencil, .dice'), null)
   click('高阶漫威包')
   assert.equal(current().selected, 'special:premium-marvel')
@@ -2086,16 +2483,20 @@ test('desk and header carry the same cover, open to the first leaf and put it ba
   assert.ok(transitions.some(f => String(f[0].transform).includes('translate(44px, 611px)')))
   tick()
   assert.equal(dialog().dataset.phase, 'reading')
-  assert.ok(view.getByText('1 / 10'))
-  assert.ok(within(dialog()).getByLabelText(/罗格·阿曼迪亚斯/).textContent?.includes('NO. 004'))
+  assert.ok(view.getByText('1 / 3'))
+  assertPockets(shelf(), '.sp-right', [4])
+  assert.ok(within(dialog()).getByLabelText(/罗格·阿曼迪亚斯/))
   assert.ok(dialog().classList.contains('sp-paper'))
   assert.equal(dialog().querySelector('.bookplate span')?.textContent, '已收集 3 / 61 张')
+  assertBookmarkSheets(shelf(), { right: [0, 1, 2] })
   assert.equal(dialog().querySelector('.bookplate canvas'), null)
   assert.ok(dialog().querySelector('.bookplate .sp-wordmark'))
-  assert.equal(shelf().querySelector('.missing-card .sp-back'), null)
+  assert.equal(shelf().querySelector('.sp-pocket .sp-back'), null)
   click('下一页')
   tick()
-  assert.ok(view.getByText('2–3 / 10'))
+  assert.ok(view.getByText('2–3 / 3'))
+  assertPockets(shelf(), '.sp-left', [20])
+  assertPockets(shelf(), '.sp-right', [25])
   click('关闭卡册')
   assert.equal(dialog().dataset.phase, 'closing')
   assert.equal(shelf().getAttribute('data-turn'), '-1')
@@ -2112,7 +2513,7 @@ test('desk and header carry the same cover, open to the first leaf and put it ba
   reduce = true
   fireEvent.click(view.getByRole('button', { name: /卡册 3\/61/ }))
   assert.equal(dialog().dataset.phase, 'reading')
-  assert.ok(view.getByText('1 / 10'))
+  assert.ok(view.getByText('1 / 3'))
   click('关闭卡册')
   assert.equal(view.queryByRole('dialog'), null)
   assert.equal(frames.size, 0)
@@ -2147,7 +2548,9 @@ test('the shelf previews every wrapper, matches the printed gems and opens the s
   assert.equal(album.querySelector('.bookplate span')?.textContent, '已收集 8 / 61 张')
   assert.equal(album.querySelector('.bookplate canvas'), null)
   click('下一页')
-  assert.ok(within(album).getByText('2–3 / 10'))
+  assert.ok(within(album).getByText('2–3 / 5'))
+  assertPockets(album, '.sp-left', [14])
+  assertPockets(album, '.sp-right', [25])
   click('上一页')
   click('关闭卡册')
   assert.ok(ui.getByLabelText('撕开高阶星币包顶部封条'))
