@@ -151,6 +151,7 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
   const study = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion(force)
   const origin = useRef<HTMLButtonElement | null>(null)
+  const press = useRef<{ id: number; x: number; y: number; moved: boolean; backdrop: boolean } | null>(null)
   const [detail, show] = useState<Card | null>(null)
   const [onlyLiked, toggle] = useState(false)
   const [columns, resize] = useState<2 | 3>(3)
@@ -237,6 +238,43 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
   function returnToAlbum() {
     show(null)
   }
+  function isBackdrop(target: EventTarget | null) {
+    if (!(target instanceof window.Element)) return false
+    return target === dialog.current
+      || target.matches('.shelf, .album-pages, .sp-binder, .sp-desk')
+  }
+  // A drag that starts outside the book can still synthesize a click on the
+  // common ancestor when it ends on a card. Only a settled backdrop tap closes.
+  function pressDown(e: React.PointerEvent<HTMLDialogElement>) {
+    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return
+    press.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+      backdrop: isBackdrop(e.target),
+    }
+  }
+  function pressMove(e: React.PointerEvent<HTMLDialogElement>) {
+    const p = press.current
+    if (!p || p.id !== e.pointerId || p.moved) return
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= motion.tapSlop) p.moved = true
+  }
+  function pressUp(e: React.PointerEvent<HTMLDialogElement>) {
+    const p = press.current
+    if (!p || p.id !== e.pointerId) return
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) >= motion.tapSlop) p.moved = true
+  }
+  function pressCancel(e: React.PointerEvent<HTMLDialogElement>) {
+    if (press.current?.id === e.pointerId) press.current = null
+  }
+  function clickOutside(e: React.MouseEvent<HTMLDialogElement>) {
+    const p = press.current
+    press.current = null
+    if (busy || !isBackdrop(e.target)) return
+    if (p && (p.moved || !p.backdrop)) return
+    putAway()
+  }
   function pocket(card: Card) {
     return (
       <PocketCard
@@ -276,10 +314,15 @@ export function Album({ owned, close, sound, entry, reduced: force, ...likes }: 
       style={{ '--sp-card-ratio': cardGeometry.ratio, '--album-carry': motion.binder.carry + 'ms' } as React.CSSProperties}
       onCancel={(e) => {
         // A platform back gesture may request dismissal of the native dialog.
-        // Only the album's close button should exit the collection.
+        // It only collapses the current view; the backdrop tap exits below.
         e.preventDefault()
         returnToAlbum()
       }}
+      onPointerDownCapture={pressDown}
+      onPointerMoveCapture={pressMove}
+      onPointerUpCapture={pressUp}
+      onPointerCancelCapture={pressCancel}
+      onClick={clickOutside}
     >
       <div className="shelf" inert={!!detail}>
         <div className="album-bar">

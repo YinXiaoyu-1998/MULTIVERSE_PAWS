@@ -919,7 +919,7 @@ function mockDialog() {
   }
 }
 
-test('swipes from the binding margin and backdrop clicks never close the album', () => {
+test('swipes from the binding margin never close the album', () => {
   mockDialog()
   let closed = 0
   const ui = render(
@@ -950,7 +950,6 @@ test('swipes from the binding margin and backdrop clicks never close the album',
       assert.equal(ui.queryByLabelText('返回卡册'), null)
     }
   }
-  fireEvent.click(dialog)
   const cancel = new window.Event('cancel', { cancelable: true })
   fireEvent(dialog, cancel)
   assert.ok(cancel.defaultPrevented)
@@ -960,6 +959,53 @@ test('swipes from the binding margin and backdrop clicks never close the album',
   assert.equal(closed, 0)
   fireEvent.click(ui.getByLabelText('关闭卡册'))
   assert.equal(closed, 1)
+})
+
+test('a settled tap on the album backdrop closes it without closing card details', () => {
+  mockDialog()
+  let closed = 0
+  const ui = render(
+    <Album
+      reduced
+      owned={[1]}
+      likes={[]}
+      sound={new PackSound()}
+      like={() => {}}
+      close={() => closed++}
+    />,
+  )
+  const dialog = ui.getByRole('dialog', { name: '卡册' })
+  const tap = (el: HTMLElement, kind = 'mouse') => {
+    pointer(el, 'pointerdown', 40, 0, kind)
+    pointer(el, 'pointerup', 40, 12, kind)
+    fireEvent.click(el, { detail: 1 })
+  }
+  const desk = dialog.querySelector<HTMLElement>('.sp-desk')!
+  // A press that starts on the album and moves is not a backdrop tap.
+  pointer(desk, 'pointerdown', 40, 0)
+  pointer(desk, 'pointermove', 80, 20)
+  pointer(desk, 'pointerup', 80, 30)
+  fireEvent.click(desk, { detail: 1 })
+  assert.equal(closed, 0)
+  // Empty toolbar space is not backdrop either.
+  tap(dialog.querySelector<HTMLElement>('.album-bar')!)
+  assert.equal(closed, 0)
+  fireEvent.click(ui.getByLabelText('翻开封面'))
+  fireEvent.click(ui.getByLabelText(/杰克·威尔斯/))
+  assert.ok(ui.getByLabelText('返回卡册'))
+  tap(dialog.querySelector<HTMLElement>('.detail')!)
+  assert.equal(ui.queryByLabelText('返回卡册'), null)
+  assert.equal(closed, 0)
+  for (const [kind, target] of [
+    ['mouse', desk],
+    ['touch', dialog.querySelector<HTMLElement>('.shelf')!],
+  ] as const) {
+    const before = closed
+    tap(target, kind)
+    assert.equal(closed, before + 1, kind + ' backdrop tap')
+  }
+  fireEvent.click(dialog)
+  assert.equal(closed, 3)
 })
 
 const fullCollection = library.map(card => card.id)
